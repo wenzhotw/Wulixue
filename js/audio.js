@@ -1,0 +1,31 @@
+// 全部以 Web Audio 即時合成：箏、簫、環境音、音效
+let A,M,mus,amb,sfxg,nb;export const vol={m:.6,s:.8};
+const N2F=n=>440*2**((n-69)/12),r=Math.random;
+export function start(){if(A){A.resume();return}try{A=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+ M=A.createDynamicsCompressor();M.connect(A.destination);mus=A.createGain();amb=A.createGain();sfxg=A.createGain();
+ const d=A.createDelay(1),f=A.createGain(),lp=A.createBiquadFilter();d.delayTime.value=.38;f.gain.value=.34;lp.type='lowpass';lp.frequency.value=2300;mus.connect(M);mus.connect(d);d.connect(lp);lp.connect(f);f.connect(d);lp.connect(M);amb.connect(M);sfxg.connect(M);
+ nb=A.createBuffer(1,A.sampleRate*2,A.sampleRate);const c=nb.getChannelData(0);let l=0;for(let i=0;i<c.length;i++){l=(l+.05*(r()*2-1))/1.05;c[i]=l*6+(r()*2-1)*.12}
+ const mk=(type,fr,q)=>{const s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain();s.buffer=nb;s.loop=true;b.type=type;b.frequency.value=fr;b.Q.value=q;g.gain.value=0;s.connect(b);b.connect(g);g.connect(amb);s.start(0,r()*2);return g};
+ river=mk('bandpass',620,.5);wind=mk('lowpass',330,.4);rush=mk('highpass',1700,.3);setVol();next=A.currentTime+1.2}
+let river,wind,rush,next=0,phrase=0,crick=0,bird=0;
+export function setVol(){if(!A)return;mus.gain.value=vol.m*.5;amb.gain.value=vol.s*.55;sfxg.gain.value=vol.s*.7}
+export const pause=p=>A&&(p?A.suspend():A.resume());
+function pluck(f,t,v,out=mus,len=2.6){const o=A.createOscillator(),o2=A.createOscillator(),g=A.createGain(),b=A.createBiquadFilter();o.type='triangle';o2.type='sawtooth';o.frequency.setValueAtTime(f*1.006,t);o.frequency.exponentialRampToValueAtTime(f,t+.08);o2.frequency.value=f*2.001;const g2=A.createGain();g2.gain.setValueAtTime(.16,t);g2.gain.exponentialRampToValueAtTime(.002,t+.5);b.type='lowpass';b.frequency.setValueAtTime(f*7+500,t);b.frequency.exponentialRampToValueAtTime(f*1.6+150,t+.9);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(b);o2.connect(g2);g2.connect(b);b.connect(g);g.connect(out);o.start(t);o2.start(t);o.stop(t+len);o2.stop(t+len)}
+function flute(f,t,d,v){const o=A.createOscillator(),g=A.createGain(),l=A.createOscillator(),lg=A.createGain(),n=A.createBufferSource(),nf=A.createBiquadFilter(),ng=A.createGain();o.type='sine';o.frequency.setValueAtTime(f*.97,t);o.frequency.linearRampToValueAtTime(f,t+.12);l.frequency.value=5;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.008,t+d*.6);l.connect(lg);lg.connect(o.frequency);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.16);g.gain.linearRampToValueAtTime(v*.75,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d);n.buffer=nb;n.loop=true;nf.type='bandpass';nf.frequency.value=f*2;nf.Q.value=3;ng.gain.value=.05;n.connect(nf);nf.connect(ng);ng.connect(g);o.connect(g);g.connect(mus);for(const q of[o,l,n]){q.start(t);q.stop(t+d+.05)}}
+function pad(f,t,d,v){for(const k of[1,1.003,.5]){const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=f*k;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+d*.35);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(mus);o.start(t);o.stop(t+d)}}
+// 五聲音階樂句
+const PH=[[0,2,4,7,4],[7,9,12,9,7],[4,7,9,7,4,2],[12,9,7,4,2,0],[0,4,2,-3,0],[9,7,12,14,12]],RT=[50,50,55,47];
+export function tick(st){if(!A||A.state!=='running')return;const t=A.currentTime,k=.08;
+ river.gain.setTargetAtTime(st.river*.55,t,.4);rush.gain.setTargetAtTime(st.rush*.16,t,.4);wind.gain.setTargetAtTime(.10+st.high*.45+st.fast*.5,t,.5);
+ if(t>next-.1){const rt=RT[(phrase/2|0)%4]+(st.night>.5?-2:0),p=PH[(r()*PH.length)|0];let q=next;const slow=st.night>.5?1.5:1;pad(N2F(rt-12),q,8*slow,.05);pad(N2F(rt-5),q+.3,7.5*slow,.028);
+  if(st.dragon){for(let i=0;i<8;i++)pluck(N2F(rt+[0,7,12,14,16,14,12,7][i]),q+i*.36,.12);flute(N2F(rt+24+[0,2,4,7][phrase%4]),q+.6,2.4,.05)}
+  else{if(phrase%3===2)p.slice(0,4).forEach((n,i)=>flute(N2F(rt+24+n),q+i*1.25*slow,1.35*slow,.036));else{let c=q;p.forEach((n,i)=>{pluck(N2F(rt+12+n),c,.13+r()*.05);if(r()<.35)pluck(N2F(rt+n),c+.02,.07);c+=(r()<.3?.36:.72)*slow})}}
+  phrase++;next+=(st.dragon?3.1:5.6+r()*2.6)*slow}
+ if(st.night>.4&&t>crick){crick=t+.5+r()*.9;for(let i=0;i<4;i++)chirp(4300+r()*180,t+i*.055,.03,.010*st.night)}
+ if(st.night<.3&&t>bird){bird=t+2+r()*5;const f=2100+r()*1500;for(let i=0;i<2+r()*3;i++)chirp(f*(1+.25*r()),t+i*.13,.09,.018,1.3)}}
+function chirp(f,t,d,v,sl=1){const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.linearRampToValueAtTime(f*sl,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+d*.2);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(amb);o.start(t);o.stop(t+d+.01)}
+function nz(fr,q,d,v,type='bandpass',to){const t=A.currentTime,s=A.createBufferSource(),b=A.createBiquadFilter(),g=A.createGain();s.buffer=nb;b.type=type;b.frequency.setValueAtTime(fr,t);if(to)b.frequency.exponentialRampToValueAtTime(to,t+d);b.Q.value=q;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(b);b.connect(g);g.connect(sfxg);s.start(t,r());s.stop(t+d)}
+export function sfx(n,v=1){if(!A||A.state!=='running')return;const t=A.currentTime,P=(a,s,g=.16)=>a.forEach((k,i)=>pluck(N2F(k),t+i*s,g,sfxg,1.2));
+ ({step:()=>nz(900+r()*500,.8,.09,.22*v),splash:()=>nz(1300,.6,.22,.4*v,'bandpass',500),jump:()=>nz(500,.7,.16,.25,'bandpass',1200),land:()=>nz(260,.8,.2,.9),glide:()=>{nz(500,.6,.7,.5,'bandpass',1500);P([74,79],.07,.08)},
+ ui:()=>P([81],0,.07),page:()=>nz(2600,.7,.25,.25,'bandpass',900),brush:()=>nz(3000,1.2,.12,.10*v),ink:()=>P([69,74,76,81],.075),star:()=>P([74,78,81,86,90],.09,.14),alert:()=>P([76,70],.06,.16),watch:()=>P([72],0,.08),pick:()=>P([79,84],.05,.1),throw:()=>nz(800,.8,.2,.25,'bandpass',1800),hit:()=>nz(180,.6,.35,1.6),talk:()=>chirpS(300+r()*90),quest:()=>P([62,69,74,78,81],.11,.15),dragon:()=>{for(const f of[98,147,196])flute(f,t,3.4,.12)}})[n]?.()}
+function chirpS(f){const t=A.currentTime,o=A.createOscillator(),g=A.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.linearRampToValueAtTime(f*.9,t+.06);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);o.connect(g);g.connect(sfxg);o.start(t);o.stop(t+.08)}

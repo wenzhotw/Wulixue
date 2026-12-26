@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.blend1
+# Blender 流程的中間檔，重建時會自動產生
+blender/*.so
+blender/*.bin
+blender/*.json
+blender/*.webp
+blender/mask.png
