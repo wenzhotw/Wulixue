@@ -65,7 +65,27 @@ def decim(V,F,C,W,faces):
     """減面並保留顏色、權重、法線"""
     from scipy.spatial import cKDTree
     u=np.unique(np.concatenate(F)); mp=-np.ones(len(V),int); mp[u]=np.arange(len(u)); me=bpy.data.meshes.new('t'); me.from_pydata([tuple(x) for x in V[u]],[],[[int(mp[i]) for i in f] for f in F]); o=bpy.data.objects.new('t',me); bpy.context.scene.collection.objects.link(o)
-    HN=np.array([v.normal[:] for v in me.vertices]); n=sum(len(f)-2 for f in F); m=o.modifiers.new('d','DECIMATE'); m.ratio=min(1,faces/n)
+    HN=np.array([v.normal[:] for v in me.vertices]); n=sum(len(f)-2 for f in F); m=o.modifiers.new('d','DECIMATE'); m.ratio=min(1,faces/n); guard(o,m,V[u])
     e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); LV=np.array([v.co[:] for v in e.vertices]); LF=[list(p.vertices) for p in e.polygons]; bpy.data.objects.remove(o)
     d,i=cKDTree(V[u]).query(LV,k=3); w=1/(d+1e-5); w/=w.sum(1,keepdims=True); g=lambda A:(A[i]*w[...,None]).sum(1); N=g(HN); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9
     return (LV,LF,N,g(C[u])),g(W[u])
+
+KEEP=[None]
+def guard(o,m,V):
+    """嘴唇和眼皮不減面，表情才不會破"""
+    if KEEP[0] is None: return
+    k=KEEP[0](V)
+    if k.max()<.5: return
+    g=o.vertex_groups.new(name='g')
+    for i in np.where(k<.5)[0]: g.add([int(i)],1.,'REPLACE')
+    m.vertex_group='g'; m.vertex_group_factor=50.
+def shrink(P,ratio,xtra=None):
+    """單一部件減面：顏色、權重、變形量都只從同一個部件取，不會互相染色"""
+    from scipy.spatial import cKDTree
+    V,F,N,C,W=P; n=sum(len(f)-2 for f in F)
+    if n<60 or ratio>=1: return (V,F,N,C,W),np.arange(len(V))
+    me=bpy.data.meshes.new('t'); me.from_pydata([tuple(x) for x in V],[],[list(map(int,f)) for f in F]); o=bpy.data.objects.new('t',me); bpy.context.scene.collection.objects.link(o); m=o.modifiers.new('d','DECIMATE'); m.ratio=max(ratio,min(1,24/n))
+    if xtra: guard(o,m,V)
+    e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); LV=np.array([v.co[:] for v in e.vertices]).reshape(-1,3); LF=[list(p.vertices) for p in e.polygons]; bpy.data.objects.remove(o)
+    if not LF: return (V[:0],[],N[:0],C[:0],W[:0]),np.zeros(0,int)
+    i=cKDTree(V).query(LV)[1]; return (LV,LF,N[i],C[i],W[i]),i

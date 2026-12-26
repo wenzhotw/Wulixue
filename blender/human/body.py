@@ -33,7 +33,7 @@ def body(male=.5,old=0.,weight=0.,face={},H=1.62,headk=1.3,eyek=1.4,handk=1.08):
             wn='averageweight' if weight==0 else 'maxweight' if weight>0 else 'minweight'; u=f'macrodetails/universal-{s}-{a}-averagemuscle-'
             V+=(target(u+'averageweight')*(1-abs(weight))+(target(u+wn)*abs(weight) if weight else 0))*ks*ka
     for k,v in face.items():
-        d,n=k.split('/'); V+=both(d,n,v) if d in('eyes','cheek','ears','eyebrows','hands') else target(k)*v
+        d,n=k.split('/')[0],k.split('/')[-1]; V+=both(d,n,v) if d in('eyes','cheek','ears','eyebrows','hands') else target(k)*v
     V=np.c_[V[:,0],-V[:,2],V[:,1]]*.1                         # Blender 座標：z 朝上、-y 是正面
     J=lambda n:V[grp('joint-'+n)].mean(0)
     # 骨頭與變形

@@ -42,6 +42,7 @@ python3 -m http.server 8000
 | `js/main.js` | 遊戲流程、操作與存檔 |
 | `js/world.js` | 地形、水、植被、天空與光線 |
 | `js/actors.js` | 主角、物靈與人物的行為 |
+| `js/perf.js` | 效能數據面板 |
 | `js/core.js`、`js/ui.js`、`js/audio.js`、`js/boot.js` | 共用工具、介面、聲音、載入 |
 | `assets/` | 由 `blender/` 產生的模型與地形，不要手改 |
 | `blender/` | 用 Python 寫成的模型與地形產生程式 |
@@ -70,7 +71,7 @@ python3 build.py hero,ferryman,elder,teawoman,merchant,keeper,farmer,dyer,guide
 python3 pack.py ../../assets/humans.js
 ```
 
-每個人的衣服、年齡、髮型與配色都在 `blender/human/cast.py`。
+每個人的衣服、年齡、髮型與配色都在 `blender/human/cast.py`。每人有三級精細度，依距離自動切換：主角約 1.8 萬／9 千／3.7 千個三角形，村民約 1.2 萬／5 到 6 千／2 到 3 千。
 
 重建結果會和目前的 `assets/` 有細微差異，例如樹的位置。
 
@@ -97,5 +98,5 @@ python3 pack.py ../../assets/humans.js
 ## 目前狀態
 
 - 主線可以從頭玩到結局。
-- 還沒有在真的手機上測過效能。
+- 還沒有在真的手機上測過效能。想幫忙測：設定裡打開「效能數據」，或在網址後面加 `?perf`，玩 15 分鐘後按「複製數據」。
 - 史料還沒有經過專家審訂。

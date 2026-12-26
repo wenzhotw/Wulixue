@@ -44,13 +44,14 @@ export function movePlayer(dt,ix,iz,run,jump,crouch,camYaw,sfx,brush){
  hero.position.copy(p);hero.rotation.y=P.yaw;wing.visible=P.glide;if(P.glide){const w=1+Math.sin(U.uTime.value*7)*.015;wing.scale.set(w,1,1);hero.rotation.z=lerp(hero.rotation.z,clamp(-angd(P.yaw,m>.15?Math.atan2(dx,dz):P.yaw)*.45,-.4,.4),.08)}else hero.rotation.z*=.8;
  if(P.stun>0){hero.rotation.x=-Math.min(1,P.stun*3)*1.2;hero.position.y+=.1}else hero.rotation.x*=.7;
  animHuman(hero.userData.parts,P.ph,sp<5?sp/4.3:1+clamp((sp-4.3)/4.5),{crouch:P.crouch*.8,air:P.air,glide:P.glide,swim:P.swim,brush});
- U.uPlayer.value.copy(p)}
+ if(hero.userData.face)hero.userData.face(U.uTime.value,0);U.uPlayer.value.copy(p)}
 // ---- 人物
+let lodK=1;export const setLodScale=k=>lodK=k; // 畫質低時提早換成簡單的模型
 export const npcs=[];
 export function buildNPC(){for(const id in NPCS){const d=NPCS[id],o=build(id);big(o);o.position.set(d.x,ground(d.x,d.z),d.z);o.rotation.y=d.face;scene.add(o);npcs.push({id,d,o,p:o.userData.parts,talk:0,y0:d.face})}
  for(const[k,x,z,f]of[['merchant',-63,-172,2.2],['farmer',-104,-176,1.1],['teawoman',-146,246,2],['farmer',-250,-206,2.8],['dyer',-47,-31,.6],['farmer',-124,-242,.3],['elder',268,58,-2]]){const o=build(k);big(o);o.position.set(x,ground(x,z),z);o.rotation.y=f;o.scale.setScalar(.95+R()*.08);scene.add(o);npcs.push({id:null,o,p:o.userData.parts,talk:0,y0:f,work:k==='farmer'||k==='teawoman'})}
  for(const[x,z,f]of[[-198,-196,1],[-186,-204,2.6],[-288,-148,.4]]){const o=build('buffalo');o.position.set(x,H(x,z),z);o.rotation.y=f;scene.add(o);npcs.push({id:null,o,p:o.userData.parts,buf:true,y0:f,talk:0})}}
-export function updateNPC(dt,t){for(const n of npcs){const dx=P.pos.x-n.o.position.x,dz=P.pos.z-n.o.position.z,d=Math.hypot(dx,dz);n.o.visible=d<150;if(d>60)continue;if(n.buf){n.p.head.rotation.x=.35+Math.sin(t*.8+n.y0)*.3;n.p.tail.rotation.z=Math.sin(t*2+n.y0)*.4;continue}
+export function updateNPC(dt,t){for(const n of npcs){const dx=P.pos.x-n.o.position.x,dz=P.pos.z-n.o.position.z,d=Math.hypot(dx,dz);n.o.visible=d<150;const U_=n.o.userData;if(U_.setLod)U_.setLod(d<8.5*lodK?0:d<22*lodK?1:2);if(d>60)continue;if(U_.face&&U_.lv===0)U_.face(t,n.talk);if(n.buf){n.p.head.rotation.x=.35+Math.sin(t*.8+n.y0)*.3;n.p.tail.rotation.z=Math.sin(t*2+n.y0)*.4;continue}
   const look=d<7&&n.id?clamp(angd(n.o.rotation.y,Math.atan2(dx,dz)),-1.1,1.1):Math.sin(t*.4+n.y0*3)*.3;if(n.talk)n.o.rotation.y+=angd(n.o.rotation.y,Math.atan2(dx,dz))*.1;else n.o.rotation.y+=angd(n.o.rotation.y,n.y0)*.03;
   animHuman(n.p,0,0,{id:n.y0*5+n.o.position.x,look,crouch:n.work?.45+.12*Math.sin(t*1.6+n.y0):0,gest:n.talk?1:n.work?.6+.4*Math.sin(t*2.2):0})}}
 // ---- 物靈

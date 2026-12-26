@@ -2,6 +2,7 @@
 import {T,V3,clamp,lerp,sm,angd,H,U,WORLD,loadTextures,makeMats,env,mats,glowMat} from './core.js';
 import * as W from './world.js';import * as A from './actors.js';import * as AU from './audio.js';
 import {$,el,touch,toast,dialog,talking,advance,portraits,card,book,map,pageOK,fullDone,pickKey,setHold,endT} from './ui.js';
+import {perfToggle,perfTick,perfOn} from './perf.js';
 import {SPIRITS,STELES,NPCS,CHAT,QUESTS,SCENES,TIPS,MEADOW} from './data.js';
 const {scene}=W,P=A.P,PI=Math.PI,sfx=AU.sfx;
 // ---- 設定與存檔
@@ -55,6 +56,7 @@ function closeP(){$('#'+paused).hidden=true;paused=false;$('#hud').classList.rem
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeP);document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;book(G,tab);sfx('page')});
 $('#mp canvas').onclick=async e=>{const r=e.target.getBoundingClientRect(),x=((e.clientX-r.left)/r.width-.5)*900,z=((e.clientY-r.top)/r.height-.5)*900;const s=STELES.filter(s=>G.st.includes(s.id)).map(s=>[Math.hypot(s.x-x,s.z-z),s]).sort((a,b)=>a[0]-b[0])[0];if(!s||s[0]>42)return;closeP();await warp(s[1].x+1.6,s[1].z+2.2,PI);toast(s[1].n)};
 $('#vM').value=cfg.m;$('#vS').value=cfg.s;$('#vL').value=cfg.l;const vols=()=>{AU.vol.m=cfg.m/100;AU.vol.s=cfg.s/100;AU.setVol()};vols();$('#vM').oninput=e=>{cfg.m=+e.target.value;vols()};$('#vS').oninput=e=>{cfg.s=+e.target.value;vols()};$('#vL').oninput=e=>cfg.l=+e.target.value;
+A.setLodScale({low:.6,mid:.8,high:1.25}[cfg.q]||1);const pfB=$('#pf'),pfS=v=>{perfToggle(v);pfB.textContent=v?'關閉':'顯示';pfB.classList.toggle('on',v)};pfB.onclick=()=>pfS(!perfOn());pfS(/[?&]perf/.test(location.search));
 document.querySelectorAll('[data-q]').forEach(b=>{b.classList.toggle('on',b.dataset.q===cfg.q);b.onclick=()=>{if(b.dataset.q===cfg.q)return;cfg.q=b.dataset.q;store.set(KEY+'-cfg',cfg);save();location.reload()}});
 const fade=async(f)=>{busy=true;$('#fade').classList.add('on');await wait(600);await f();await wait(250);$('#fade').classList.remove('on');busy=false};const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function warp(x,z,face){await fade(()=>{P.pos.set(x,W.ground(x,z),z);P.vel.set(0,0,0);P.on=true;if(face!=null){P.yaw=face;yaw=face}ferryPos(z>-85);W.updateSets(P.pos,V3(Math.sin(yaw),0,Math.cos(yaw)))})}
@@ -120,7 +122,7 @@ const eye=V3(),aim=V3(),ct=V3();let fov=58,shS=0,occS=0;function camera(dt){dist
  A.hero.visible=camera.d>.95&&!(shS>.6&&camera.d<1.5)}
 // ---- 主迴圈
 let last=0,acc=0,ft=16,ftN=0,setT=0,titleA=0,lastYaw=9,upN=0;const tv=V3();
-function frame(now){requestAnimationFrame(frame);if(window.__hold)return;const raw=(now-last)/1000;last=now;tickAll(Math.min(raw,.05),raw)}
+function frame(now){requestAnimationFrame(frame);if(window.__hold)return;const raw=(now-last)/1000;last=now;tickAll(Math.min(raw,.05),raw);perfTick(raw*1000,rn,cfg.q,pr)}
 export function tickAll(dt,raw=dt,draw=true){const t=U.uTime.value+=dt;
  if(!paused){if(playing&&!cine&&!busy)G.t=(G.t+dt/50)%24;else if(!playing)G.t=G.t;
   if(quest()?.id==='q11'&&playing){if(G.t>6.6&&G.t<22)G.t=6.6;if(G.t<4.9||G.t>22)G.t=4.9;const up=P.pos.y>96;if(up&&!A.dragon.on){A.dragon.on=true;A.dragon.t=0;setTimeout(()=>{A.dragon.seen=true;toast('霧里薛','大溪之靈。提筆，跟著牠');sfx('dragon')},2500)}}
