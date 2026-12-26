@@ -55,10 +55,22 @@ cd blender
 gcc -O3 -shared -fPIC erode.c -o erode.so -lm
 python3 leaves.py    # 樹葉貼圖
 python3 env.py       # 建築、植物、道具
-python3 chars.py     # 主角、人物、物靈
+python3 chars.py     # 物靈與水牛
 python3 mk.py        # 寫入 assets/models.js
 python3 terrain.py   # 寫入 assets/terrain.js
 ```
+
+主角與村民另外由 `blender/human/` 產生，需要再裝 `scikit-image`，並下載人體基礎模型：
+
+```bash
+git clone --depth 1 https://github.com/makehumancommunity/mpfb2
+export MPFB=$PWD/mpfb2
+cd blender/human
+python3 build.py hero,ferryman,elder,teawoman,merchant,keeper,farmer,dyer,guide
+python3 pack.py ../../assets/humans.js
+```
+
+每個人的衣服、年齡、髮型與配色都在 `blender/human/cast.py`。
 
 重建結果會和目前的 `assets/` 有細微差異，例如樹的位置。
 
@@ -77,6 +89,10 @@ python3 terrain.py   # 寫入 assets/terrain.js
 - 交通部觀光署「指南宮」；臺北市校外教學手冊「認識指南宮」
 
 「番仔公館」等舊地名含有當時的歧視用語，遊戲中只為保存地名而照錄，並附說明。
+
+## 素材授權
+
+主角與村民的人體基礎模型來自 [MakeHuman／MPFB](https://github.com/makehumancommunity/mpfb2)，以 CC0 釋出。衣服、頭髮、配件、物靈與場景為本專案自製。
 
 ## 目前狀態
 

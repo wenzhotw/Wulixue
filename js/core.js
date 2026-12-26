@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {WORLD,HEIGHT,COLOR,MASK} from '../assets/terrain.js';
 import {ENV,CHARS,LEAVES} from '../assets/models.js';
+import {HUMANS} from '../assets/humans.js';
 export {T,WORLD};
 export const V3=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
@@ -72,8 +73,19 @@ function unpack(P){const b=b64(P.data),o={};for(const e of P.meta){const r={n:e.
   if(e.ou!=null){const u=new Uint8Array(b,e.ou,e.v*2),uu=new Float32Array(e.v*2);for(let i=0;i<e.v*2;i++)uu[i]=u[i]/255;g.setAttribute('uv',new T.BufferAttribute(uu,2))}
   g.setIndex(new T.BufferAttribute(new Uint16Array(b,e.oi,e.i).slice(),1));g.computeBoundingSphere();g.computeBoundingBox();r.g=g}o[e.n]=r}return o}
 export const env=unpack(ENV),chr=unpack(CHARS);
+// 蒙皮人物：骨頭名稱和舊的分段模型一樣，動作程式不用改。建模時手臂是張開的，由 _in 骨頭收回身側
+const PAR={hip:null,torso:'hip',head:'torso',queue:'head',armL:'torso',armR:'torso',foreL:'armL',foreR:'armR',legL:'hip',legR:'hip',shinL:'legL',shinR:'legR'},ARM_IN=.33,hum={};
+let hbuf;function humanData(name){if(hum[name])return hum[name];hbuf||(hbuf=b64(HUMANS.data));const e=HUMANS.meta[name],b=hbuf,n=e.v,g=new T.BufferGeometry(),A=(k,a,s,q)=>g.setAttribute(k,new T.BufferAttribute(a,s,q));
+ const i16=new Int16Array(b,e.op,n*4),f=new Float32Array(n*3);for(let i=0;i<n;i++)for(let k=0;k<3;k++)f[i*3+k]=i16[i*4+k]*e.s;A('position',f,3);A('normal',new Int8Array(b,e.on,n*4).slice(),4,true);
+ const c8=new Uint8Array(b,e.oc,n*4),c=new Uint8Array(n*4);for(let i=0;i<n*4;i++)c[i]=i%4===3?255:Math.round(255*Math.pow(c8[i]/255,2.2));A('color',c,4,true);A('skinIndex',new Uint8Array(b,e.os,n*4).slice(),4);A('skinWeight',new Uint8Array(b,e.ow,n*4).slice(),4,true);
+ g.setIndex(new T.BufferAttribute(new Uint16Array(b,e.oi,e.i).slice(),1));g.boundingSphere=new T.Sphere(V3(0,.9,0),1.7);return hum[name]={g,p:e.p}}
+function buildHuman(name,mat){const{g,p}=humanData(name),root=new T.Group(),B=HUMANS.bones,parts={root},skin=[],rest={};B.forEach((n,i)=>{const o=new T.Bone();o.name=n;parts[n]=o;const q=p[i],par=PAR[n],pi=par?p[B.indexOf(par)]:[0,0,0];o.position.set(q[0]-pi[0],q[1]-pi[1],q[2]-pi[2]);rest[n]=o.position.clone();skin[i]=o});
+ for(const s of['L','R']){const n='arm'+s,o=new T.Bone();o.name=n+'_in';parts[o.name]=o;parts[n].add(o);skin[B.indexOf(n)]=o}
+ for(const n of B){const par=PAR[n];(par?(parts[par+'_in']||parts[par]):root).add(parts[n])}
+ root.updateMatrixWorld(true);const m=new T.SkinnedMesh(g,mat);m.castShadow=true;m.boundingSphere=g.boundingSphere.clone();m.bind(new T.Skeleton(skin),new T.Matrix4());root.add(m);
+ parts.armL_in.rotation.z=-ARM_IN;parts.armR_in.rotation.z=ARM_IN;for(const n of B)parts[n].userData.rest=rest[n];root.userData.parts=parts;root.userData.human=true;return root}
 // 以名稱組出具關節的角色
-export function build(name,mat=mats.char){const parts={},root=new T.Group();for(const k in chr){if(k!==name&&!k.startsWith(name+'.'))continue;const e=chr[k];let o;if(k===name)o=root;else{o=e.g?new T.Mesh(e.g,k.endsWith('.glow')?glowMat():mat):new T.Group();if(e.g)o.castShadow=true;o.position.set(...e.t);o.userData.rest=o.position.clone()}parts[k===name?'root':k.slice(name.length+1)]=o}
+export function build(name,mat=mats.char){if(HUMANS.meta[name])return buildHuman(name,mat);const parts={},root=new T.Group();for(const k in chr){if(k!==name&&!k.startsWith(name+'.'))continue;const e=chr[k];let o;if(k===name)o=root;else{o=e.g?new T.Mesh(e.g,k.endsWith('.glow')?glowMat():mat):new T.Group();if(e.g)o.castShadow=true;o.position.set(...e.t);o.userData.rest=o.position.clone()}parts[k===name?'root':k.slice(name.length+1)]=o}
  for(const k in chr)if(k.startsWith(name+'.')){const e=chr[k];(e.p===name?root:parts[e.p.slice(name.length+1)]).add(parts[k.slice(name.length+1)])}
  root.userData.parts=parts;return root}
 let gm;export const glowMat=()=>gm||(gm=patch(new T.MeshBasicMaterial({color:0xffe9a8}),{key:'glow'}));

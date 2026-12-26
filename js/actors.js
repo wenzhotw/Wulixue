@@ -3,7 +3,7 @@ import {T,V3,clamp,lerp,sm,angd,rng,H,nrm,build,mats,toon,U,WORLD} from './core.
 import {scene,ground,water,collide,inHide,riverDist,creekDist,env_} from './world.js';
 import {SPIRITS,NPCS} from './data.js';
 const PI=Math.PI,R=rng(77);
-function big(root){const p=root.userData.parts;if(p.head){p.head.scale.setScalar(1.2);p.head.position.y-=.035}}
+function big(root){if(root.userData.human)return;const p=root.userData.parts;if(p.head){p.head.scale.setScalar(1.2);p.head.position.y-=.035}}
 export function animHuman(p,ph,sp,o={}){ // sp 0..1 走 1..2 跑
  const w=Math.min(sp,1),r=clamp(sp-1),s=Math.sin(ph),c=Math.cos(ph),A=.55*w+.38*r,cr=o.crouch||0,air=o.air||0,k=.35;const set=(q,x,y=0,z=0)=>{q.rotation.x=lerp(q.rotation.x,x,k);q.rotation.y=lerp(q.rotation.y,y,k);q.rotation.z=lerp(q.rotation.z,z,k)};
  set(p.legL,-s*A-cr*1.15-air*.5,0,.03);set(p.legR,s*A-cr*.85+air*.25,0,-.03);set(p.shinL,(Math.max(0,c)*.95*(w*.75+r*.6))+cr*1.75+air*.9);set(p.shinR,(Math.max(0,-c)*.95*(w*.75+r*.6))+cr*1.55+air*.4);
@@ -17,7 +17,9 @@ export function animHuman(p,ph,sp,o={}){ // sp 0..1 走 1..2 跑
  p.hip.position.y=lerp(p.hip.position.y,.80-cr*.27+Math.abs(c)*.045*w+r*.02-(o.swim?.1:0),k)}
 // ---- 主角
 export let hero,wing;const mkWing=()=>{const g=new T.BufferGeometry(),p=[],c=[],ix=[],n=10,m=6;for(let i=0;i<=n;i++){const u=i/n*2-1,ch=.78*Math.pow(1-Math.pow(Math.abs(u),2.2),.55);for(let j=0;j<=m;j++){const v=j/m*2-1;p.push(u*1.75,-.42*u*u+.12*(1-v*v)-Math.abs(v)*.04,v*ch-.18*Math.abs(u));const vein=Math.abs(v)<.12||((i+j)%3==0)?1.2:1;const k=(.75+.35*(1-Math.abs(u)))*vein;c.push(.24*k,.42*k,.10*k)}}for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=i*(m+1)+j;ix.push(a,a+1,a+m+1,a+1,a+m+2,a+m+1)}g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();const q=new T.Mesh(g,toon({side:T.DoubleSide},{rim:.5,key:'wing'}));q.position.set(0,2.02,.12);q.castShadow=true;q.visible=false;return q};
-export function buildHero(){hero=build('hero');big(hero);scene.add(hero);wing=mkWing();hero.add(wing)}
+// 描繪時握在右手的毛筆
+let pen;const mkPen=()=>{const o=new T.Group(),S=(r0,r1,h,y,c)=>{const g=new T.CylinderGeometry(r1,r0,h,9),n=g.attributes.position.count,k=new T.Color(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([k.r,k.g,k.b],i*3);g.setAttribute('color',new T.BufferAttribute(a,3));const m=new T.Mesh(g,mats.char);m.position.y=y;m.castShadow=true;o.add(m)};S(.0075,.0085,.26,.13,0xb98a4e);S(.011,.0095,.03,-.005,0x3a2a22);S(.001,.0115,.055,-.045,0x1d1a22);o.visible=false;return o};
+export function buildHero(){hero=build('hero');big(hero);scene.add(hero);wing=mkWing();hero.add(wing);pen=mkPen();const f=hero.userData.parts.foreR;pen.position.set(-.115,-.325,.045);pen.rotation.set(1.25,0,.25);f.add(pen)}
 export const P={pos:V3(-14,2.2,-50),vel:V3(),yaw:PI,ph:0,on:true,crouch:0,hidden:false,glide:false,swim:false,state:'',stun:0,air:0,ab:{glide:false,water:false,dash:false},noise:0,sp:0};
 export function movePlayer(dt,ix,iz,run,jump,crouch,camYaw,sfx,brush){
  const p=P.pos,v=P.vel;let m=Math.hypot(ix,iz);if(m>1){ix/=m;iz/=m;m=1}
@@ -38,7 +40,7 @@ export function movePlayer(dt,ix,iz,run,jump,crouch,camYaw,sfx,brush){
  if(jump){if(P.on){v.y=P.swim?6:7.9;P.on=false;p.y+=.08;P.swim=false;sfx('jump')}else if(P.ab.glide&&!P.glide&&v.y<5.5){P.glide=true;v.y=Math.max(v.y,1.2);sfx('glide')}else if(P.glide){P.glide=false}}
  const sp=Math.hypot(v.x,v.z);P.sp=sp;P.skate=skate;P.air=lerp(P.air,P.on||P.glide?0:1,1-Math.exp(-10*dt));
  const last=P.ph;P.ph+=dt*(P.swim?4:sp<5?sp*2.25:5.6+sp*.72);if(P.on&&sp>.6&&Math.floor(P.ph/PI)!==Math.floor(last/PI))sfx(P.swim||depth>.1&&p.y<wl+.3?'splash':'step',P.crouch>.5?.25:run?1:.55);
- P.hidden=P.crouch>.6&&inHide(p.x,p.z);P.noise=P.hidden&&sp<2.6?.05:P.crouch>.6?.30:sp>5?2.3:sp>.4?1:.7;
+ if(pen)pen.visible=!!brush;P.hidden=P.crouch>.6&&inHide(p.x,p.z);P.noise=P.hidden&&sp<2.6?.05:P.crouch>.6?.30:sp>5?2.3:sp>.4?1:.7;
  hero.position.copy(p);hero.rotation.y=P.yaw;wing.visible=P.glide;if(P.glide){const w=1+Math.sin(U.uTime.value*7)*.015;wing.scale.set(w,1,1);hero.rotation.z=lerp(hero.rotation.z,clamp(-angd(P.yaw,m>.15?Math.atan2(dx,dz):P.yaw)*.45,-.4,.4),.08)}else hero.rotation.z*=.8;
  if(P.stun>0){hero.rotation.x=-Math.min(1,P.stun*3)*1.2;hero.position.y+=.1}else hero.rotation.x*=.7;
  animHuman(hero.userData.parts,P.ph,sp<5?sp/4.3:1+clamp((sp-4.3)/4.5),{crouch:P.crouch*.8,air:P.air,glide:P.glide,swim:P.swim,brush});

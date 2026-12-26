@@ -68,15 +68,7 @@ def person(name,top='#33527f',pants='#cbb891',trim='#e9dcc0',hat='li',hair='#2a2
         x=s*.088*w
         m=Mesh(); m.lathe((x,0,0),[(.0,.86),(.085,.84),(.098,.74),(.093,.58),(.088,.47),(.05,.455)],pants,n=12,jit=.02); m.ball((x,0,.475),.076,pants,u=9,v=6); P('leg'+n,m,hip,(x,0,.80),.2)
         m=Mesh(); m.lathe((x,0,0),[(.0,.5),(.075,.49),(.09,.4),(.10,.25),(.098,.17),(.05,.18)] if not skirt else [(.0,.5),(.08,.49),(.09,.4),(.11,.2),(.108,.12),(.05,.13)],pants,n=12,jit=.02); m.cyl((x,0,.08),(x,0,.22),.036,.044,skin,n=8); m.blob([((x,-.035,.045),(.05,.10,.042),(0,0,0),shoes),((x,.03,.06),(.044,.05,.05),(0,0,0),shoes)],vox=.018,smooth=3,faces=240); P('shin'+n,m,bpy.data.objects[f'{name}.leg{n}'],(x,0,.46),.2)
-person('hero',bag=True); 
-person('ferryman',top='#6b7f86',pants='#8d8a78',trim='#c9c2ae',beard='#dcd8cf',hair='#c9c5bd',brow='#c9c5bd',skin='#cf9a70',shoes='#a98a5d')
-person('elder',top='#4b4a5e',pants='#5d5a55',trim='#cbb26a',hat='cap',beard='#e6e2da',hair='#d5d1c9',brow='#d5d1c9',wide=1.08,robe=True)
-person('teawoman',top='#5c8a5a',pants='#36465c',trim='#f0e4c4',hat='scarf',queue=False,skirt=True)
-person('merchant',top='#a8583a',pants='#4a4238',trim='#e6c36a',hat='cap',wide=1.18)
-person('keeper',top='#3f5d8c',pants='#e6e0d0',trim='#e9e2cc',hat='tao',beard='#4a4440',robe=True,queue=False)
-person('farmer',top='#b7a27a',pants='#6d6653',trim='#8a7450',skin='#cf9a70',hat='li',shoes='#cf9a70')
-person('dyer',top='#2f5487',pants='#22395c',trim='#a9c4de',hat=None,queue=False,bun=True)
-person('guide',top='#7a3f38',pants='#3f3b38',trim='#e2d6bb',hat=None,queue=False,skin='#c48f66',hair='#1e1a1a',shoes='#c48f66')
+# 主角與村民改由 human/ 資料夾產生（蒙皮人物），這裡只剩物靈與水牛
 # ---------- 物靈 ----------
 def part(name,n,m,par,at,a=.3,st=.5): m.ao(a,st,10); return m.obj(f'{name}.{n}',par,at)
 def legs(name,par,spec,col,foot,r=.05,L=.3,paw=.05,slim=1.):
