@@ -7,21 +7,102 @@ SIZE=[2.2,1.6,1.35,1.30,1.6,1.9,1.5,1.7,1.,1.3,2.6,1.,1.,.9,.8,2.]
 LAY={'#8a6a48':BEAM,'#6f5238':BEAM,'#a5855c':BEAM,'#c9a878':ADOBE,'#b38f62':ADOBE,'#c0a05e':THATCH,'#9c7f45':THATCH,'#b3944f':THATCH,'#9b978a':STONE,'#85837a':STONE,'#b4694c':BRICK,'#a7825a':ADOBE}
 class Mesh(KM):
     def __init__(s): super().__init__(); s.lay=[]
-    def add(s,vs,fs,col,smooth=False,jit=.05,grad=0.,uvs=None,nrm=None,lay=None,off=None,uvm=None):
+    def add(s,vs,fs,col,smooth=False,jit=.05,grad=0.,uvs=None,nrm=None,lay=None,off=None,uvm=None,vuv=None,vn=None):
+        """vuv、vn：每個頂點一筆的貼圖座標與法線（面與面共用，頂點數才省得下來）"""
         n0=len(s.f); L=lay if lay is not None else (LAY.get(col,PLAIN) if isinstance(col,str) else PLAIN); c=col if col is not None else '#ffffff'
+        if vuv is not None: uvs=[[vuv[a] for a in f] for f in fs]
+        if vn is not None: nrm=[[vn[a] for a in f] for f in fs]
         super().add(vs,fs,c,smooth=smooth,jit=jit,grad=grad,nrm=nrm); A=np.array([v[:] if hasattr(v,'to_tuple') else v for v in vs],float); q=A-A.mean(0); sz=SIZE[L]; k=.5/np.maximum(MEAN[L],.02) if (col is not None) else np.array([.5]*3)
-        if L in(BEAM,BAM,THATCH):
+        if L in(BEAM,BAM,THATCH) and not uvs:
             _,_,vt=np.linalg.svd(q if len(q)>2 else np.eye(3),full_matrices=False); ax=vt[0]; o=(R.uniform(0,7),R.uniform(0,7)) if off is None else off
         else: ax=None; o=(0,0) if off is None else off
+        flat=smooth and L==PLAIN and not uvs   # 素色圓面：整片用同一個投影，接縫才不會把頂點拆開
         for i in range(n0,len(s.f)):
             f=s.f[i]; P=np.array([s.v[a][:] for a in f]); s.lay.append(L); s.c[i]=[tuple(min(1.,x*kk) for x,kk in zip(cc[:3],k))+(1,) for cc in s.c[i]]
             if uvs: s.uv[i]=[tuple(x) for x in uvs[i-n0]]; continue
+            if flat: s.uv[i]=[((p[0]*.8+p[1]*.6)/sz+o[0],-p[2]/sz+o[1]) for p in P]; continue
             n=np.cross(P[1]-P[0],P[2]-P[0]); n=n/(np.linalg.norm(n)+1e-9)
             if ax is not None:
                 a=ax-n*(ax@n); a=a/np.linalg.norm(a) if np.linalg.norm(a)>.25 else np.cross(n,[.3,.9,.1]); b=np.cross(n,a); u,v=P@a/sz+o[0],P@b/sz+o[1]; s.uv[i]=[(x,y) for x,y in zip(u,v)] if L==BEAM else [(y,x) for x,y in zip(u,v)]
             elif abs(n[2])>.72: s.uv[i]=[(p[0]/sz+o[0],p[1]/sz+o[1]) for p in P]
             else: h=np.cross([0,0,1.],n); h/=np.linalg.norm(h)+1e-9; s.uv[i]=[(p@h/sz+o[0],-p[2]/sz+o[1]) for p in P]
         return s
+    def box(s,c,sz,col,rot=(0,0,0),bev=.02,taper=1.,lay=None,jit=.05,hide='',smooth=False,k=1.,**_):
+        """倒角方塊：24 個頂點，法線取所屬的大面，倒角靠內插變圓。hide 列出看不到的面（xXyYzZ 是負正方向）；貼著地的底面自動省掉。k 放大貼圖密度"""
+        L=lay if lay is not None else (LAY.get(col,PLAIN) if isinstance(col,str) else PLAIN); h=[max(q,1e-4)/2 for q in sz]; b=min(bev,min(sz)*.3); turned=any(abs(q)>1e-6 for q in rot); M=Euler(rot).to_matrix(); C=Vector(c)
+        if not turned and c[2]-h[2]<=.011: hide+='z'
+        V=[];N_=[];UV=[];F=[];ix={}; S=SIZE[L]/k; mx=max(range(3),key=lambda a:h[a]); o=(R.uniform(0,7),R.uniform(0,7)) if L in(BEAM,BAM,THATCH) else (0,0)
+        for a in range(3):
+            for sg in(-1,1):
+                if 'xyz'[a] in hide and sg<0 or 'XYZ'[a] in hide and sg>0: continue
+                t1,t2=[q for q in range(3) if q!=a]; quad=[]
+                for u,v in((-1,-1),(1,-1),(1,1),(-1,1)):
+                    p=[0,0,0]; p[a]=sg*h[a]; p[t1]=u*(h[t1]-b); p[t2]=v*(h[t2]-b)
+                    if taper!=1 and p[2]>0: p[0]*=taper; p[1]*=taper
+                    n=Vector((0,0,0)); n[a]=sg; w=M@Vector(p)+C; key=[0,0,0]; key[a]=sg; key[t1]=u; key[t2]=v; ix[(a,*key)]=len(V); quad.append(len(V)); V.append(w[:]); N_.append((M@n)[:]); g=p if turned else [p[i]+c[i] for i in range(3)]
+                    if L in(BEAM,BAM,THATCH): m_=mx if mx!=a else t1; r_=[q for q in range(3) if q not in(a,m_)][0]; uv=(g[m_]/S+o[0],g[r_]/S+o[1]+a*.31); UV.append(uv if L==BEAM else uv[::-1])
+                    elif a==2: UV.append((g[0]/S,g[1]/S))
+                    else: hx=(-g[0] if sg>0 else g[0]) if a==1 else (g[1] if sg>0 else -g[1]); UV.append((hx/S,-g[2]/S))
+                nn=(Vector(V[quad[1]])-Vector(V[quad[0]])).cross(Vector(V[quad[2]])-Vector(V[quad[0]])); F.append(quad if nn.dot(M@n)>0 else quad[::-1])
+        if b>.0015:
+            for a in range(3):      # 十二條邊
+                t1,t2=[q for q in range(3) if q!=a]
+                for u in(-1,1):
+                    for v in(-1,1):
+                        def g_(face,e): q=[0,0,0]; q[a]=e; q[t1]=u; q[t2]=v; return ix.get((face,*q))
+                        f=[g_(t1,-1),g_(t1,1),g_(t2,1),g_(t2,-1)]
+                        if None in f: continue
+                        d=Vector((0,0,0)); d[t1]=u; d[t2]=v; nn=(Vector(V[f[1]])-Vector(V[f[0]])).cross(Vector(V[f[2]])-Vector(V[f[0]])); F.append(f if nn.dot(M@d)>0 else f[::-1])
+            for u in(-1,1):         # 八個角
+                for v in(-1,1):
+                    for w_ in(-1,1):
+                        f=[ix.get((a,u,v,w_)) for a in range(3)]
+                        if None in f: continue
+                        nn=(Vector(V[f[1]])-Vector(V[f[0]])).cross(Vector(V[f[2]])-Vector(V[f[0]])); F.append(f if nn.dot(M@Vector((u,v,w_)))>0 else f[::-1])
+        return s.add(V,F,col,smooth=True,jit=min(jit,.099),lay=L,vuv=UV,vn=N_)
+    def _ring(s,L,o,ln,ang,r,k=1.):
+        """圓柱面的貼圖座標：木料沿軸向，竹子一圈正好一根，其他照實際尺寸展開"""
+        S=SIZE[L]/k
+        if L==BAM: return ((o[0]+ang)/8,ln/S+o[1])
+        a=ang*2*pi*r/S; return (ln/S+o[0],a+o[1]) if L==BEAM else (a+o[0],-ln/S+o[1]) if L!=THATCH else (a+o[0],ln/S+o[1])
+    def tube(s,pts,rad,col,n=7,snap=False,lay=None,jit=.05,cap=True,k=1.,smooth=True,**_):
+        if snap: pts=[s.snap(p,.002) for p in pts]
+        L=lay if lay is not None else (LAY.get(col,PLAIN) if isinstance(col,str) else PLAIN); pts=[Vector(p) for p in pts]; m=len(pts); V=[];N_=[];UV=[];F=[]; ln=0.; o=(R.randrange(8),R.uniform(0,7)) if L==BAM else (R.uniform(0,7),R.uniform(0,7)) if L in(BEAM,THATCH) else (0,0); rs=[rad[i] if hasattr(rad,'__len__') else rad for i in range(m)]; ra=max(rs)
+        for i,p in enumerate(pts):
+            d=(pts[min(i+1,m-1)]-pts[max(i-1,0)]).normalized(); q=d.to_track_quat('Z','Y') if i==0 else d0.rotation_difference(d)@q; d0=d; ln+=(p-pts[i-1]).length if i else 0; sl=(rs[max(i-1,0)]-rs[min(i+1,m-1)])/max(1e-5,(pts[min(i+1,m-1)]-pts[max(i-1,0)]).length)
+            for a in range(n+1): t=2*pi*a/n; e=q@Vector((math.cos(t),math.sin(t),0)); V.append((p+e*rs[i])[:]); N_.append((e+d*sl).normalized()[:]); UV.append(s._ring(L,o,ln,a/n,ra,k))
+        for i in range(m-1):
+            for a in range(n): F.append([i*(n+1)+a,i*(n+1)+a+1,(i+1)*(n+1)+a+1,(i+1)*(n+1)+a])
+        if cap:   # 端面：太細、埋在地裡的不畫
+            for e_,p,d in((0,pts[0],pts[0]-pts[1]),(m-1,pts[-1],pts[-1]-pts[-2])):
+                if rs[e_]<.012 or (p.z<=.02 and d.z<0) or cap in('a','b') and (cap=='a')!=(e_==0): continue
+                z=len(V); d=d.normalized(); base=e_*(n+1)
+                for a in range(n): V.append(V[base+a]); N_.append(d[:]); UV.append((UV[base][0]+.15*math.cos(2*pi*a/n)*rs[e_],UV[base][1]+.15*math.sin(2*pi*a/n)*rs[e_]))
+                F.append([z+a for a in range(n)] if e_ else [z+a for a in range(n)][::-1])
+        return s.add(V,F,col,smooth=smooth,jit=min(jit,.099),lay=L,vuv=UV,vn=N_ if smooth else None)
+    def cyl(s,a,b_,r0,r1,col,n=8,cap=True,**k): return s.tube([a,b_],[r0,r1],col,n=n,cap=cap,**k)
+    def lathe(s,c,prof,col,n=14,inside=False,lay=None,jit=.05,k=1.,smooth=True,hard=52,**_):
+        """車削體：剖面轉角太尖的地方（hard 度以上）拆成兩圈，邊緣才俐落"""
+        L=lay if lay is not None else (LAY.get(col,PLAIN) if isinstance(col,str) else PLAIN); ar=sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(prof,prof[1:]+prof[:1])); fl=(ar<0)!=inside; V=[];N_=[];UV=[];F=[]; ln=0.; rm=max(r for r,_ in prof); rings=[]; o=(R.uniform(0,7),R.uniform(0,7)) if L in(BEAM,THATCH) else (0,0)
+        sg=[(b[0]-a[0],b[1]-a[1]) for a,b in zip(prof,prof[1:])]; nm=[(d[1]/(math.hypot(*d)+1e-9)*(-1 if fl else 1),-d[0]/(math.hypot(*d)+1e-9)*(-1 if fl else 1)) for d in sg]
+        def ring(r,z,nn,ln):
+            b=len(V)
+            for i in range(n+1): t=2*pi*i/n; V.append((c[0]+r*math.cos(t),c[1]+r*math.sin(t),c[2]+z)); N_.append((nn[0]*math.cos(t),nn[0]*math.sin(t),nn[1] or 1e-6)); UV.append(s._ring(L,o,ln,i/n,rm,k))
+            return b
+        for j,(r,z) in enumerate(prof):
+            if j: ln+=math.hypot(*sg[j-1])
+            if j==0 or j==len(prof)-1: b=ring(r,z,nm[0 if j==0 else -1],ln); rings.append((b,b)); continue
+            p,q=nm[j-1],nm[j]; dt=p[0]*q[0]+p[1]*q[1]
+            if dt<math.cos(math.radians(hard)): rings.append((ring(r,z,p,ln),ring(r,z,q,ln)))
+            else: l=math.hypot(p[0]+q[0],p[1]+q[1])+1e-9; b=ring(r,z,((p[0]+q[0])/l,(p[1]+q[1])/l),ln); rings.append((b,b))
+        for j in range(len(prof)-1):
+            a,b=rings[j][1],rings[j+1][0]
+            for i in range(n):
+                f=[a+i,a+i+1,b+i+1,b+i]
+                if prof[j][0]<1e-5: f=[a+i,b+i+1,b+i]
+                elif prof[j+1][0]<1e-5: f=[a+i,a+i+1,b+i]
+                F.append(f[::-1] if fl else f)
+        return s.add(V,F,col,smooth=smooth,jit=min(jit,.099) if smooth else jit,lay=L,vuv=UV,vn=N_ if smooth else None)
     def mirror(s): k=len(s.f); super().mirror(); s.lay+=s.lay[:k]; return s
     def join(s,o,M=None): super().join(o,M); s.lay+=o.lay; return s
     def obj(s,name,**k):
@@ -33,6 +114,7 @@ class Mesh(KM):
         sz=SIZE[lay]; P=[(x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1)]; U=[(p[0]/sz,-p[2]/sz) for p in P]; return s.quad(P if face<0 else P[::-1],U if face<0 else U[::-1],lay,col)
     def deco(s,cx,cz,w,h,y,reg,lay=WIN,col=None):
         x0,y0,x1,y1=[q/512 for q in reg]; e=.004; return s.quad([(cx-w/2,y,cz-h/2),(cx+w/2,y,cz-h/2),(cx+w/2,y,cz+h/2),(cx-w/2,y,cz+h/2)],[(x0+e,y1-e),(x1-e,y1-e),(x1-e,y0+e),(x0+e,y0+e)],lay,col)
+noise_=lambda x,y,z:kit.noise.noise(Vector((x,y,z)))
 W_ZHI,W_BRK,W_BAM,W_YU=(0,0,252,252),(260,0,512,252),(0,260,252,512),(262,262,378,510); D_DOOR,D_L,D_R,D_TOP=(0,0,300,512),(304,0,388,416),(392,0,476,416),(304,420,512,512)
 WD='#7a5a3c'; WD2='#5f452e'; WD3='#9a7850'; RED='#a83a2a'; PL='#e6dcc6'; RT='#a9503a'
 def slope(z0,H,t,p=1.12): return z0+H*(1-t)**p
@@ -72,18 +154,18 @@ def tileroof(m,Lx,D,z0,H,cx=0,cy=0,over=.16,lo=False,ridge='plain',curve=.0,eave
             for i in range(nr+1): x=-W+.12+(2*W-.24)*i/nr; a=(cx+x,cy+s*D*.70,slope(z0,H,.70)-.10); b=(cx+x,cy+s*(D-.03),slope(z0,H,1)-.10+lift(x)); beam(m,a,b,.07,.09,WD)
     ridgeline(m,W,z0+H,cx,cy,ridge,lo,curve)
 def beam(m,a,b,w,h,col=WD,lay=BEAM):
-    a,b=np.array(a,float),np.array(b,float); d=b-a; d/=np.linalg.norm(d); x=np.cross(d,[0,0,1.]); x=x/np.linalg.norm(x) if np.linalg.norm(x)>.1 else np.array([1.,0,0]); z=np.cross(x,d); V=[p+x*i*w/2+z*j*h/2 for p in(a,b) for i,j in((-1,-1),(1,-1),(1,1),(-1,1))]; m.add([tuple(v) for v in V],[[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[3,2,1,0],[4,5,6,7]],col,lay=lay,jit=.04)
-def strip(m,P,w,h,col,lay=PLAIN,flip=False,smooth=False):
+    a,b=np.array(a,float),np.array(b,float); d=b-a; d/=np.linalg.norm(d); x=np.cross(d,[0,0,1.]); x=x/np.linalg.norm(x) if np.linalg.norm(x)>.1 else np.array([1.,0,0]); z=np.cross(x,d); V=[p+x*i*w/2+z*j*h/2 for p in(a,b) for i,j in((-1,-1),(1,-1),(1,1),(-1,1))]; m.add([tuple(v) for v in V],[[4,5,1,0],[5,6,2,1],[6,7,3,2],[7,4,0,3],[0,1,2,3],[7,6,5,4]],col,lay=lay,jit=.04)
+def strip(m,P,w,h,col,lay=PLAIN,flip=False,smooth=False,bottom=False):
     """沿折線 P 的方條（屋脊、規帶）；P 為 (x,y,z)，w 為側向寬、h 為高"""
     P=np.array(P,float); n=len(P); V=[];F=[]
     for i,p in enumerate(P):
         d=P[min(i+1,n-1)]-P[max(i-1,0)]; d/=np.linalg.norm(d)+1e-9; x=np.cross(d,[0,0,1.]); x=x/np.linalg.norm(x) if np.linalg.norm(x)>.05 else np.array([1.,0,0]); u=np.cross(x,d); V+=[tuple(p-x*w/2),tuple(p+x*w/2),tuple(p+x*w/2+u*h),tuple(p-x*w/2+u*h)]
     for i in range(n-1):
         a=i*4;b=a+4
-        for k in range(4): F.append([a+k,a+(k+1)%4,b+(k+1)%4,b+k])
+        for k in range(0 if bottom else 1,4): F.append([a+k,a+(k+1)%4,b+(k+1)%4,b+k])
     F+=[[3,2,1,0],[n*4-4,n*4-3,n*4-2,n*4-1]]; A=np.array(V); G=[]
     for k,f in enumerate(F):
-        q=A[f]; nn=np.cross(q[2]-q[0],q[3]-q[1]); i=min(n-2,k//4) if k<4*(n-1) else (0 if k==4*(n-1) else n-2); c=A[i*4:i*4+8].mean(0); G.append(f if nn@(q.mean(0)-c)>=0 else f[::-1])
+        q=A[f]; nn=np.cross(q[2]-q[0],q[3]-q[1]); i=min(f)//4 if k<len(F)-2 else (0 if k==len(F)-2 else n-2); c=A[i*4:i*4+8].mean(0); G.append(f if nn@(q.mean(0)-c)>=0 else f[::-1])
     m.add(V,G,col,lay=lay,jit=.03,smooth=smooth)
 def ridgeline(m,W,z,cx,cy,kind,lo,curve):
     n=4 if lo else 14
@@ -100,64 +182,9 @@ def crest(style):
     elif style=='earth': X=[0,.30,.55,.62,.80,.95]; Y=[.44,.44,.42,.18,.12,-.2]
     else: X=[0,.16,.30,.40,.55,.80]; Y=[.80,.74,.52,.20,.05,-.2]
     return lambda y:np.interp(abs(y),X,Y,right=-9)
-def gablewall(m,x,s,D,ze,z0,H,style,lay,lo=False,th=.26,cy=0,bird=True):
-    """山牆＋馬背；s=±1 朝外方向"""
-    cr=crest(style); n=14 if lo else 36; ys=np.linspace(-D-.02,D+.02,n+1); zr=lambda y:slope(z0,H,min(1,abs(y)/D)); A=z0+H; top=[max(zr(y)+.13,A+cr(y)) for y in ys]; xo,xi=x+s*th/2,x-s*th/2; sz=SIZE[lay]
-    for xx,o in((xo,1),(xi,-1)):
-        vs=[];fs=[];uv=[]
-        for y,t in zip(ys,top): vs+=[(xx,cy+y,ze),(xx,cy+y,t)]; uv+=[(y/sz,-ze/sz),(y/sz,-t/sz)]
-        for i in range(n): f=[i*2,i*2+2,i*2+3,i*2+1]; fs.append(f if s*o>0 else f[::-1])
-        m.add(vs,fs,None if lay!=LIME else PL,lay=lay if o>0 else LIME,jit=0,uvs=[[uv[a] for a in f] for f in fs])
-    strip(m,[(x,cy+y,t-.02) for y,t in zip(ys,top)],th+.10,.075,RT)
-    if not lo:
-        strip(m,[(xo+s*.012,cy+y,t-.21) for y,t in zip(ys[1:-1],top[1:-1])],.07,.13,PL,LIME)
-        if bird: strip(m,[(xo+s*.05,cy-D*.80,ze+.16),(xo+s*.05,cy+D*.80,ze+.16)],.14,.09,PL,LIME)
-        zc=min(A-.42,ze+.95+.2*H); w,h=.34,.74; x0,y0,x1,y1=[q/512 for q in W_YU]; P=[(xo+s*.03,cy-s*-w/2,zc-h/2),(xo+s*.03,cy-s*w/2,zc-h/2),(xo+s*.03,cy-s*w/2,zc+h/2),(xo+s*.03,cy-s*-w/2,zc+h/2)]; U=[(x0,y1),(x1,y1),(x1,y0),(x0,y0)]; n_=np.cross(np.array(P[1])-P[0],np.array(P[2])-P[0])[0]*s; m.quad(P if n_>0 else P[::-1],U if n_>0 else U[::-1],WIN)
-def thatchroof(m,Lx,D,z0,H,cx=0,cy=0,over=.45,lo=False,layers=5,sag=.05,poles=True):
-    W=Lx/2+over; sl=math.hypot(D,H); n=6 if lo else max(8,int(W*2/.42)); nl=1 if lo else layers; f=lambda x,t:slope(z0,H,t,1.06)-sag*math.sin(pi*min(1,(x+W)/(2*W)))
-    for s in(-1,1):
-        for l in range(nl):
-            t0,t1=max(0,l/nl-.05),(l+1)/nl+(.03 if l==nl-1 else .015); th=.17 if not lo else .20; vs=[];uv=[];fs=[]; o=R.uniform(0,5)
-            for i in range(n+1):
-                x=-W+2*W*i/n; j=0 if lo else R.uniform(-.030,.030); e=t1+j; z1=f(x,min(1,e))-max(0,e-1)*H; b=.075 if l<nl else 0
-                P=[(t0,f(x,t0)+.10),((t0+e)/2,f(x,min(1,(t0+e)/2))+.17),(e-.012,z1+.19),(e,z1+.13),(e-.03,z1+.19-th*1.9)]
-                for t,z in P: vs.append((cx+x,cy+s*D*t,z)); 
-                uv+=[(x/1.3+o,t0*sl/1.3),(x/1.3+o,(t0+e)/2*sl/1.3),(x/1.3+o,e*sl/1.3),(x/1.3+o,e*sl/1.3+.05),(x/1.3+o,e*sl/1.3+.16)]
-            for i in range(n):
-                for k in range(4): a=i*5+k; q=[a,a+1,a+6,a+5]; fs.append(q if s<0 else q[::-1])
-            cs=['#e3cd9a','#cdb27a','#d8bf88','#c4a870']; m.add(vs,fs,cs[l%4] if not lo else '#d2b880',lay=THATCH,jit=.03,smooth=True,uvs=[[uv[a] for a in q] for q in fs])
-            if l==nl-1:   # 山面厚度
-                for e_ in(0,n): pass
-        P=[(cx-W,cy,f(-W,0)),(cx+W,cy,f(W,0)),(cx+W,cy+s*D,f(W,1)),(cx-W,cy+s*D,f(-W,1))]; P=[(p[0],p[1],p[2]-.14) for p in P]; m.add(P,[[3,2,1,0] if s>0 else [0,1,2,3]],'#8f7748',lay=THATCH,jit=0,uvs=[[(0,2),(W*1.5,2),(W*1.5,0),(0,0)] if s>0 else [(0,0),(W*1.5,0),(W*1.5,2),(0,2)]])
-        for q in(-1,1): vs=[(cx+q*W,cy+s*D*t,f(q*W,t)-.14) for t in(0,.5,1)]+[(cx+q*W,cy+s*D*t,f(q*W,t)+(.22 if t<1 else .17)) for t in(0,.5,1)]; F=[[0,1,4,3],[1,2,5,4]]; F=F if q*s>0 else [g[::-1] for g in F]; m.add(vs,F,'#b99b5e',lay=THATCH,jit=0,uvs=[[(0,0),(.3,0),(.3,.2),(0,.2)]]*2)
-        if poles and not lo:
-            for t in(.34,.72): m.tube([(cx-W*.97+2*W*.97*i/6,cy+s*D*t,f(-W+2*W*i/6,t)+.215) for i in range(7)],.032,'#a99a55',n=5,lay=BAM)
-    if lo: strip(m,[(cx-W,cy,f(-W,0)+.05),(cx+W,cy,f(W,0)+.05)],.5,.16,'#a98c50',THATCH); return
-    k=10; vs=[];fs=[];uv=[]
-    for i in range(k+1):   # 脊草包
-        x=-W-.04+2*(W+.04)*i/k
-        for a in range(7): b=pi*a/6; vs.append((cx+x,cy+math.cos(b)*.40,f(x,0)+.02+math.sin(b)*.27)); uv.append((a/6*1.0,x/1.3))
-    for i in range(k):
-        for a in range(6): fs.append([i*7+a,i*7+a+1,(i+1)*7+a+1,(i+1)*7+a][::-1])
-    m.add(vs,fs,'#c9ae72',lay=THATCH,jit=.03,smooth=True,uvs=[[(uv[a][1],uv[a][0]) for a in g] for g in fs])
-    for i in range(int(2*W/.85)+1):  # 剪刀竹
-        x=-W+.3+(2*W-.6)*i/int(2*W/.85); z=f(x,0)
-        for q in(-1,1): m.cyl((cx+x-.07*q,cy+q*.55,z-.02),(cx+x+.07*q,cy-q*.20,z+.52),.024,.022,'#a99a55',n=5,lay=BAM)
 def base(m,w,d,h,lay=RUBBLE,cx=0,cy=0,out=.18,cap=True):
     m.box((cx,cy,h/2-.35),(w+out*2,d+out*2,h+.7),None,lay=lay,bev=.0,jit=0)
     if cap: m.box((cx,cy,h-.04),(w+out*2+.10,d+out*2+.10,.12),'#b8ab90',lay=STONE,bev=.03)
-def doorset(m,x,y,z,w=1.15,h=2.0,cou=True,top=True):
-    m.box((x,y+.05,z+h+.08),(w+.36,.22,.16),WD2,lay=BEAM); m.box((x,y+.05,z+.05),(w+.30,.24,.10),'#a99c82',lay=STONE)
-    for s in(-1,1): m.box((x+s*(w/2+.09),y+.05,z+h/2),(.18,.20,h),WD2,lay=BEAM)
-    m.deco(x,z+h/2+.05,w,h-.08,y+.02,D_DOOR,DOOR)
-    if cou: m.deco(x-w/2-.36,z+h*.54,.26,h*.80,y-.012,D_L,DOOR); m.deco(x+w/2+.36,z+h*.54,.26,h*.80,y-.012,D_R,DOOR)
-    if top: m.deco(x,z+h+.32,.92,.30,y-.012,D_TOP,DOOR)
-def window(m,x,y,z,w=.9,h=.9,reg=W_ZHI,frame=WD2,lay=BEAM):
-    m.deco(x,z,w,h,y-.03,reg)
-    for s in(-1,1): m.box((x+s*(w/2+.05),y-.03,z),(.12,.14,h+.22),frame,lay=lay,bev=.012); 
-    m.box((x,y-.03,z+h/2+.06),(w+.30,.16,.12),frame,lay=lay,bev=.012); m.box((x,y-.05,z-h/2-.06),(w+.36,.20,.12),frame,lay=lay,bev=.012)
-def panel(m,x0,x1,z0,z1,y,lay,b=.10,col=None):   # 斗子砌鏡面牆，外框一圈順磚
-    m.wall(x0,x1,z0,z1,y,BRICK); m.box(((x0+x1)/2,y-.015,(z0+z1)/2),(x1-x0-2*b,.03,z1-z0-2*b),col,lay=lay,bev=0,jit=0)
 def oillamp(m,x,y,z,s=1.15):   # 清末的煤油燈（番仔油燈）：鐵座油盤、葫蘆形玻璃罩，背後有提把可掛在牆上
     I='#3c3a38'; m.box((x,y+.075*s,z+.10*s),(.055*s,.012,.40*s),I,bev=0,jit=0); m.box((x,y+.03*s,z-.085*s),(.045*s,.10*s,.014),I,bev=0,jit=0)
     m.lathe((x,y,z-.08*s),[(0,0),(.066*s,0),(.074*s,.022*s),(.070*s,.070*s),(.040*s,.092*s),(.026*s,.098*s),(.026*s,.125*s),(.034*s,.130*s)],I,n=9)
@@ -178,172 +205,42 @@ def lantern(m,x,y,z,s=1.,pole=True):
     for q in(-1,1): m.cyl((x,y,z+q*.235*s),(x,y,z+q*.285*s),.085*s,.085*s,'#3a2a1e',n=8)
     m.cyl((x,y,z-.285*s),(x,y,z-.50*s),.022*s,.030*s,'#d6a23c',n=5)
 def jar(m,x,y,s=1.,z=0,col='#7d5138',lid=False):
-    m.lathe((x,y,z),[(.0,0),(.16*s,0),(.25*s,.16*s),(.275*s,.32*s),(.21*s,.47*s),(.165*s,.51*s),(.19*s,.56*s),(.15*s,.56*s),(.13*s,.44*s),(0,.42*s)],col,n=12)
-    if lid: m.lathe((x,y,z+.55*s),[(.20*s,0),(.19*s,.04*s),(0,.09*s)],'#a8885a',n=10,lay=PLANK)
-def basket(m,x,y,s=1.,fill=None,z=0):
-    m.lathe((x,y,z),[(0,.0),(.20*s,0),(.29*s,.22*s),(.31*s,.27*s),(.285*s,.27*s),(.20*s,.09*s),(0,.09*s)],None,n=12,lay=WEAVE,jit=0)
+    m.lathe((x,y,z),[(.15*s,0),(.25*s,.15*s),(.275*s,.32*s),(.205*s,.48*s),(.165*s,.51*s),(.19*s,.56*s),(.145*s,.56*s),(.13*s,.46*s)],col,n=11,hard=70)
+    if lid: m.lathe((x,y,z+.55*s),[(.20*s,0),(.19*s,.04*s),(0,.09*s)],'#a8885a',n=9,lay=PLANK)
+    else: m.lathe((x,y,z+.47*s),[(.137*s,0),(0,-.02*s)],'#2b211a',n=11,lay=PLAIN,jit=0)      # 甕裡是暗的；沒有這一面，倒著的甕會看穿
+def basket(m,x,y,s=1.,fill=None,z=0,n=6):
+    """竹籃。fill 是裡面的東西：先墊一個淺堆，上面放幾顆看得出形狀的"""
+    m.lathe((x,y,z),[(.20*s,0),(.29*s,.22*s),(.31*s,.27*s),(.28*s,.27*s),(.22*s,.13*s)]+([] if fill else [(0,.10*s)]),None,n=11,lay=WEAVE,jit=0,k=1.6,hard=80)
     if fill:
-        for i in range(9): a=i*2.4; r=.055*s*math.sqrt(i)*1.25; m.ball((x+math.cos(a)*r,y+math.sin(a)*r,z+.24*s+.05*s*(1-r/(.25*s))),.072*s,fill,u=6,v=4,jit=.1)
-def sack(m,x,y,s=1.,z=0): m.ball((x,y,z+.26*s),(.27*s,.20*s,.30*s),'#c9b48a',u=9,v=7); m.cyl((x,y,z+.52*s),(x,y,z+.62*s),.05*s,.10*s,'#b9a378',n=7)
+        m.lathe((x,y,z+.19*s),[(.262*s,0),(.17*s,.055*s),(0,.075*s)],fill,n=8,jit=.08)
+        for i in range(n): a=i*2.4; r=.075*s*math.sqrt(i); m.ball((x+math.cos(a)*r,y+math.sin(a)*r,z+.265*s-.10*r),.070*s,fill,u=6,v=3,jit=.09)
+def sack(m,x,y,s=1.,z=0): m.ball((x,y,z+.26*s),(.27*s,.20*s,.30*s),'#c9b48a',u=8,v=5); m.cyl((x,y,z+.52*s),(x,y,z+.62*s),.05*s,.10*s,'#b9a378',n=6)
 def firewood(m,x,y,n=4,rows=3,L=.7,ax='x'):
     for j in range(rows):
         for i in range(n-j): o=(i+j*.5)*.19; p=(x,y+o,.12+j*.16) if ax=='x' else (x+o,y,.12+j*.16); q=(L/2,0,0) if ax=='x' else (0,L/2,0); m.cyl(tuple(a-b for a,b in zip(p,q)),tuple(a+b for a,b in zip(p,q)),.09,.085,R.choice(['#8f6b48','#7d5d40','#a27f58']),n=6,lay=BEAM)
 def bench(m,x,y,w=1.1,z=0): m.box((x,y,z+.42),(w,.30,.07),WD3,lay=BEAM); [m.box((x+s*(w/2-.14),y,z+.2),(.07,.26,.4),WD2,lay=BEAM,bev=0) for s in(-1,1)]
-def coop(m,x,y,s=1.): m.lathe((x,y,0),[(.42*s,0),(.44*s,.22*s),(.34*s,.46*s),(.14*s,.56*s),(.12*s,.50*s)],None,n=12,lay=WEAVE,jit=0)
-def tools(m,x,y):   # 鋤頭與掃帚靠牆
-    m.cyl((x,y-.28,0),(x+.10,y-.02,1.7),.022,.020,WD3,n=5); m.box((x-.02,y-.33,.05),(.18,.05,.24),'#5a5650',rot=(.5,0,0),bev=.01); m.cyl((x+.35,y-.25,.35),(x+.42,y-.02,1.5),.016,.016,'#a99a55',n=5,lay=BAM); m.cyl((x+.33,y-.30,0),(x+.35,y-.25,.42),.13,.03,'#b99b5e',n=8,lay=THATCH)
 def fin(m,name,dist=1.5,st=.80,rays=12): m.ao(dist,st,rays,True); return m.obj(name)
-# ======== 草厝：抹泥牆、露出的土埆、竹窗、壓竹茅草頂
-def caocuo(lo=False,seed=1,w=6.2,d=4.2):
-    m=Mesh(); h=2.15; b=.36; base(m,w,d,b); m.box((0,0,b+h/2),(w,d,h),None,lay=ADOBE,bev=0,jit=0); D=d/2+.55; z0=b+h-.30; H=1.95
-    for s in(-1,1):
-        x=s*w/2; zt=z0+H-.10; ye=d/2; ze=slope(z0,H,ye/D,1.06)-.06; vs=[(x,-ye,b+h-.4),(x,ye,b+h-.4),(x,ye,ze),(x,0,zt),(x,-ye,ze)]; m.add(vs,[[0,1,2,3,4] if s>0 else [4,3,2,1,0]],None,lay=ADOBE,jit=0)
-        if not lo:
-            m.deco(0,0,0,0,0,W_BAM) if 0 else None
-            for y in(-1,0,1): zz=slope(z0,H,abs(y)*d*.36/D,1.06)-.20; m.cyl((x-s*.05,y*d*.36,zz),(x+s*.64,y*d*.36,zz),.06,.055,'#a99a55',n=6,lay=BAM)
-    if not lo:
-        # 剝落露出土埆
-        for (cx,cz,rx,rz,side) in((-w/2+.65,.85,.62,.42,0),(w/2-.55,1.75,.42,.34,0),(.6,1.0,.8,.45,1),(-.8,2.0,.6,.35,2)):
-            n=13; P=[]; 
-            for i in range(n): a=2*pi*i/n; r=1+R.uniform(-.22,.20); P.append((math.cos(a)*rx*r,math.sin(a)*rz*r))
-            if side==0: vs=[(cx+p,-d/2-.012,cz+q) for p,q in P]; nrm=1
-            elif side==1: vs=[(w/2+.012,cx+p,cz+q) for p,q in P]; nrm=1
-            else: vs=[(-w/2-.012,cx-p,cz+q) for p,q in P]
-            m.add(vs,[list(range(n))],None,lay=TUBI,jit=0)
-        for s in(-1,1): m.cyl((s*w/2,-d/2,b),(s*w/2,-d/2,b+h),.085,.08,'#a99a55',n=7,lay=BAM); m.cyl((s*.95,-d/2-.02,b),(s*.95,-d/2-.02,b+h),.07,.07,'#a99a55',n=7,lay=BAM)
-        m.cyl((-w/2,-d/2-.02,b+h-.12),(w/2,-d/2-.02,b+h-.12),.07,.07,'#a99a55',n=7,lay=BAM); m.box((0,-d/2-.45,b-.10),(1.7,.55,.22),'#a99c82',lay=STONE)
-        window(m,-w*.32,-d/2,b+1.28,.86,.72,W_BAM); window(m,w*.32,-d/2,b+1.28,.86,.72,W_BAM)
-        jar(m,w/2-.45,-d/2-.55,1.15,0,lid=True); jar(m,w/2-1.05,-d/2-.62,.85); bench(m,-w*.32,-d/2-.55,1.25); basket(m,-w/2+.25,-d/2-.62,1.,'#d9a24a'); firewood(m,w/2+.62,-.9,6,4); coop(m,-w/2-.75,.4); tools(m,-1.32,-d/2); oillamp(m,.95,-d/2-.17,b+1.28)
-        for i in range(5): m.ball((1.35+.0*i,-d/2-.16,b+h-.35-i*.11),(.055,.055,.075),'#dba53c',u=6,v=4)   # 掛玉米
-        for i in range(6): m.ball((1.62+.03*(i%2),-d/2-.15,b+h-.32-i*.08),.045,'#efe6d2',u=5,v=4)            # 蒜頭
-    else: m.deco(-w*.32,b+1.28,.86,.72,-d/2-.02,W_BAM); m.deco(w*.32,b+1.28,.86,.72,-d/2-.02,W_BAM)
-    if lo: m.deco(0,b+.95,1.1,1.85,-d/2-.02,D_DOOR,DOOR)
-    else: doorset(m,0,-d/2-.06,b,1.05,1.86,True,False)
-    thatchroof(m,w,D,z0,H,over=.55,lo=lo); return m
-# ======== 瓦厝：砂岩牆基、斗子砌、凹壽、火形馬背
-def wacuo(lo=False,w=7.4,d=4.6,style='fire',bay=1.9,h=2.75,rec=.62,ridge='plain',H=1.35,lant=True,props=True,douzi=True):
-    m=Mesh(); b=.42; base(m,w,d,b,out=.22); D=d/2+.42; z0=b+h-.10; sb=.80
-    m.box((0,rec/2,b+h/2),(w,d-rec,h),None,lay=BRICK,bev=0,jit=0)
-    for s in(-1,1):
-        x0,x1=s*bay/2,s*w/2; m.box(((x0+x1)/2,-d/2+rec/2,b+h/2),(abs(x1-x0),rec,h),None,lay=BRICK,bev=0,jit=0); a,c=min(x0,x1),max(x0,x1)
-        if not lo:
-            if douzi: panel(m,a+.10,c-.14,b+sb+.08,b+h-.22,-d/2-.012,DOUZI)
-            window(m,(a+c)/2,-d/2-.03,b+sb+.95,.95,.95,W_BRK if douzi else W_ZHI,'#b8ab90',STONE)
-            m.box((s*(w/2-.07),-d/2-.02,b+h/2),(.20,.14,h),'#b8ab90',lay=STONE,bev=.02)
-        else: m.deco((a+c)/2,b+sb+.95,.95,.95,-d/2-.02,W_BRK)
-    for y,dd in((-d/2,0),(d/2,1)): 
-        for s in(-1,1): m.box((s*(bay/2+(w-bay)/4),y+(-.03 if not dd else .03),b+sb/2),((w-bay)/2+.02,.10,sb),None,lay=STONE,bev=.0 if lo else .02,jit=0)
-    for s in(-1,1): m.box((s*(w/2+.03),0,b+sb/2),(.10,d+.04,sb),None,lay=STONE,bev=0,jit=0); gablewall(m,s*(w/2-.10),s,D,b+h-.55,z0,H,style,LIME if not lo else LIME,lo)
-    if lo: m.deco(0,b+1.05,1.3,2.0,-d/2+rec-.02,D_DOOR,DOOR)
-    else:
-        doorset(m,0,-d/2+rec-.07,b,1.12,2.0); beam(m,(-w/2+.1,-d/2-.02,b+h-.10),(w/2-.1,-d/2-.02,b+h-.10),.22,.24,WD); 
-        for s in(-1,1): 
-            for k in range(3): m.box((s*(bay/2+.05),-d/2-.10-k*.10,b+h-.30+k*.10),(.12,.26,.10),[WD,'#a8483a','#4f7d8c'][k],lay=BEAM if k==0 else PLAIN,bev=.015)
-        for k in range(2): m.box((0,-d/2-.38-k*.30,b-.13-k*.15),(2.1-k*.1,.34,.16),'#b0a48a',lay=STONE,bev=.02)
-        if lant=='lamp': oillamp(m,bay/2+.33,-d/2-.10,b+1.76)
-        elif lant: [lantern(m,s*(bay/2+.02),-d/2-.30,b+h-.72,.85) for s in(-1,1)]
-        if props: jar(m,-w/2+.35,-d/2-.60,1.2,0,'#6f4a36',True); jar(m,-w/2+.98,-d/2-.66,.9); bench(m,w*.31,-d/2-.62,1.3); m.lathe((w*.31-.3,-d/2-.62,.475),[(0,0),(.038,0),(.040,.014),(.066,.034),(.084,.070),(.080,.070),(.058,.036),(0,.022)],'#c9d6d8',n=10)
-    tileroof(m,w-.5,D,z0,H,lo=lo,ridge=ridge,over=.02,curve=.0 if ridge=='plain' else .10); return m
-# ======== 頂店：木造店面、亭仔腳、店窗板
-def shop(lo=False,w=7.8,d=4.4):
-    m=Mesh(); b=.30; h=2.85; base(m,w,d+.0,b,STONE,out=.15); D=d/2+.35; z0=b+h-.10; H=1.45; m.box((0,.2,b+h/2),(w,d-.4,h),None,lay=BRICK,bev=0,jit=0)
-    for s in(-1,1): gablewall(m,s*(w/2-.10),s,D,b+h-.55,z0,H,'gold',LIME,lo)
-    tileroof(m,w-.5,D,z0,H,lo=lo,over=.02); y=-d/2+.38; m.wall(-w/2+.1,w/2-.1,b,b+h,y-.02,PLANK)
-    P=2.05; zc=b+2.42   # 亭仔腳
-    m.box((0,-d/2-P/2,.10),(w+.3,P+.2,.22),None,lay=STONE,bev=.0 if lo else .03,jit=0)
-    if lo: m.add([(-w/2-.1,-d/2+.3,zc+.62),(w/2+.1,-d/2+.3,zc+.62),(w/2+.1,-d/2-P,zc+.06),(-w/2-.1,-d/2-P,zc+.06)],[[3,2,1,0],[0,1,2,3]],None,lay=TILE,jit=0,uvs=[[(0,3),(7.4,3),(7.4,0),(0,0)],[(0,0),(7.4,0),(7.4,3),(0,3)]]); [m.box((x,-d/2-P+.18,zc/2+.1),(.18,.18,zc),WD2,lay=BEAM,bev=0) for x in(-w/2+.2,w/2-.2)]
-    else:
-        n=int((w+.2)/.27); W=(w+.2)/2; vs=[];fs=[];uv=[]
-        for i in range(n):
-            q0=len(vs); k=R.randrange(4)
-            for q,hh in((0,0),(.24,.062),(.5,.085),(.76,.062),(1,0)):
-                x=-W+2*W*(i+q)/n
-                for j in range(4): t=j/3; vs.append((x,-d/2+.3-(P+.3)*t,zc+.66-.60*t**.92+hh)); uv.append(((k+.03+.94*q)/4,t*2.4/.24/8+k*.3))
-            for q in range(4):
-                for j in range(3): a=q0+q*4+j; fs.append([a,a+1,a+5,a+4])
-        m.add(vs,fs,None,lay=TILE,jit=0,smooth=True,uvs=[[uv[a] for a in f] for f in fs]); m.add([(-W,-d/2+.3,zc+.60),(W,-d/2+.3,zc+.60),(W,-d/2-P,zc+.0),(-W,-d/2-P,zc+.0)],[[0,1,2,3]],WD2,lay=PLANK,jit=0)
-        for x in(-w/2+.2,-w*.17,w*.17,w/2-.2): m.box((x,-d/2-P+.18,zc/2+.16),(.17,.17,zc-.2),WD2,lay=BEAM,bev=.025); m.box((x,-d/2-P+.18,.28),(.30,.30,.16),'#b0a48a',lay=STONE,bev=.03); beam(m,(x,-d/2+.3,zc+.42),(x,-d/2-P+.1,zc+.02),.10,.13,WD)
-        beam(m,(-w/2,-d/2-P+.18,zc+.02),(w/2,-d/2-P+.18,zc+.02),.16,.20,WD)
-        for s in(-1,1):   # 店窗：下半磚堵、木櫃台、上半撐開的窗板
-            x=s*w*.29; m.box((x,y-.22,b+.42),(2.35,.42,.84),None,lay=BRICK,bev=0,jit=0); m.box((x,y-.36,b+.90),(2.55,.80,.09),WD3,lay=BEAM); m.wall(x-1.1,x+1.1,b+.94,b+2.05,y-.04,PLAIN,'#2a211b'); m.box((x,y-.55,b+2.18),(2.3,.95,.05),WD3,lay=PLANK,rot=(-.32,0,0),bev=0); [m.cyl((x+q*1.05,y-.10,b+1.5),(x+q*1.05,y-.95,b+2.02),.018,.018,WD2,n=4) for q in(-1,1)]
-            for i in range(3): m.box((x,y-.02,b+1.15+i*.32),(2.1,.16,.03),WD,lay=BEAM,bev=0)
-            for i in range(10): jar(m,x-.92+i%5*.46,y-.06,.42,b+1.17+.32*(i//5),R.choice(['#7d5138','#4f7d8c','#d9cdb4','#8a4a34']))
-            for i,cc in enumerate((['#d98a3a','#7fa34a','#c9563a'] if s<0 else ['#e2c25a','#b98a5a','#d9d2b4'])): basket(m,x-.78+i*.78,y-.42,.92,cc,b+.95)
-        doorset(m,0,y-.06,b,1.3,2.1,True,False); lantern(m,-1.45,-d/2-P+.18,zc-.42,1.05); lantern(m,1.45,-d/2-P+.18,zc-.42,1.05); sack(m,w/2-.75,-d/2-.55,1.1,.2); sack(m,w/2-1.25,-d/2-.45,1.,.2); jar(m,-w/2+.55,-d/2-.55,1.25,.2,'#6f4a36',True)
-        m.box((0,-d/2-P+.04,zc-.28),(1.95,.09,.62),'#3a2a1e',lay=BEAM,bev=.02)
-        m.add([(w/2+.02,-d/2-P-.18,zc-.1),(w/2+.02,-d/2-P-.62,zc-.1),(w/2+.02,-d/2-P-.62,zc-1.45),(w/2+.02,-d/2-P-.18,zc-1.45)],[[0,1,2,3],[3,2,1,0]],'#3f5f8a',lay=PLAIN,jit=0); m.cyl((w/2-.2,-d/2-P+.1,zc-.05),(w/2+.05,-d/2-P-.7,zc-.05),.022,.02,WD2,n=5)
-    return m
-def potshrub(m,x,y,z,seed):   # 埕上的盆栽：細枝、卵形葉、幾朵白花
-    Q=random.Random(seed); c=Vector((x,y,z+.42))
-    for i in range(5): a=i*1.26+Q.random(); m.tube([(x,y,z-.12),(x+math.cos(a)*.10,y+math.sin(a)*.10,z+.18),(x+math.cos(a)*.24,y+math.sin(a)*.24,z+.44+.12*Q.random())],[.018,.013,.006],'#7a5b3a',n=4)
-    for i in range(58):
-        t=1-1.75*(i+.5)/58; a=i*2.39996; w=math.sqrt(max(0,1-t*t)); d=Vector((w*math.cos(a),w*math.sin(a),t)); p=c+Vector((d.x*.33,d.y*.33,d.z*.30))*Q.uniform(.72,1.05); o=(d+Vector((0,0,.35))+Vector((Q.gauss(0,.25),Q.gauss(0,.25),Q.gauss(0,.2)))).normalized(); sd=o.cross(Vector((Q.gauss(0,1),Q.gauss(0,1),1))).normalized(); L=Q.uniform(.13,.19); W=L*.30; tip=p+o*L-Vector((0,0,.03)); mid=p+o*L*.48+d*.012
-        vs=[p[:],(mid+sd*W)[:],tip[:],(mid-sd*W)[:]]; m.add(vs,[[0,1,2,3],[3,2,1,0]],Q.choice(['#5f8f43','#74a44e','#4e7c3a','#86b45c']),jit=.06)
-    for i in range(7): t=.75-.9*i/7; a=i*2.4+.6; w=math.sqrt(1-t*t); m.ball((c.x+w*math.cos(a)*.35,c.y+w*math.sin(a)*.35,c.z+t*.32),(.026,.026,.022),'#f4efdd',u=5,v=4)
-# ======== 公館：三合院。正身燕尾、護龍火形馬背、磚花窗圍牆
-def manor(lo=False):
-    m=wacuo(lo,8.4,4.4,'none',2.1,2.95,.62,'swallow',1.55,props=False)
-    for s in(-1,1):
-        k=wacuo(lo,6.0,3.4,'fire',1.5,2.35,.30,'plain',1.10,lant=False,props=False,douzi=False); m.join(k,Matrix.Translation((s*5.6,-4.6,-.10))@Matrix.Rotation(-s*pi/2,4,'Z'))
-    m.box((0,-5.05,-.02),(7.6,7.0,.18),None,lay=STONE,bev=0,jit=0)
-    for s in(-1,1):
-        x=s*3.05; m.box((x,-8.6,.30),(3.1,.34,.62),None,lay=RUBBLE,bev=0,jit=0); m.box((x,-8.6,.925),(3.1,.28,.65),None,lay=BRICK,bev=0,jit=0); m.box((x,-8.6,1.29),(3.2,.42,.10),RT,bev=.02)
-        if not lo: [m.deco(x+q*.95,.93,.46,.46,-8.755,W_BRK) for q in(-1,0,1)]
-        m.box((s*1.38,-8.6,.95),(.42,.46,1.95),None,lay=BRICK,bev=0,jit=0); m.box((s*1.38,-8.6,2.0),(.60,.64,.14),'#b8ab90',lay=STONE,bev=.03)
-    if not lo:
-        tileroof(m,2.9,.62,2.42,.42,0,-8.6,over=.18,rafter=False); m.box((0,-8.6,2.24),(3.1,.24,.26),WD,lay=BEAM); [sack(m,-2.6+i*.55,-3.35,1.05,0) for i in range(4)]; sack(m,-2.3,-3.75,1.05); m.box((2.2,-3.5,.38),(1.2,.75,.72),None,lay=PLANK,bev=.02); m.lathe((2.2,-3.5,.76),[(0,0),(.22,0),(.24,.20),(.20,.22),(.18,.06),(0,.05)],'#a27f58',n=10,lay=PLANK); jar(m,3.3,-7.7,1.3,0,'#4f7d8c'); jar(m,-3.3,-7.7,1.3,0,'#4f7d8c')
-        for s in(-1,1): potshrub(m,s*3.3,-7.7,.62,3+s)
-    return m
-# ======== 仙公廟：1890 年前後的茅草殿
-def temple(lo=False):
-    m=Mesh(); m.box((0,0,.0),(9.4,7.0,.90),None,lay=RUBBLE,bev=0,jit=0); m.box((0,0,.41),(9.55,7.15,.12),'#b8ab90',lay=STONE,bev=.03); b=.45
-    for k,(y,dd,zz) in enumerate(((-3.75,.55,.30),(-4.25,.55,.15))): m.box((0,y,zz/2),(3.2,dd,zz),None,lay=STONE,bev=.0 if lo else .02,jit=0)
-    h=2.95; w=7.2; d=4.0; cy=.7; m.box((0,cy,b+h/2),(w,d,h),None,lay=ADOBE,bev=0,jit=0); m.box((0,cy,b+.45),(w+.10,d+.10,.90),None,lay=STONE,bev=0,jit=0)
-    for s in(-1,1): m.add([(s*w/2,cy-d/2-1.2,b+h-.1),(s*w/2,cy+d/2,b+h-.1),(s*w/2,cy-.5,b+h+1.7)],[[0,1,2] if s>0 else [2,1,0]],None,lay=ADOBE,jit=0); m.add([(s*(w/2-.01),cy-d/2,b+h-.3),(s*(w/2-.01),cy+d/2,b+h-.3),(s*(w/2-.01),2.9,b+h+.15),(s*(w/2-.01),.2,b+h+1.95),(s*(w/2-.01),-2.6,b+h+.15)],[[0,1,2,3,4] if s>0 else [4,3,2,1,0]],None,lay=ADOBE,jit=0)
-    thatchroof(m,w,3.75,b+h-.28,2.35,0,.2,over=.70,lo=lo,layers=6)
-    y=cy-d/2
-    if lo: m.deco(0,b+1.15,1.9,2.2,y-.08,D_DOOR,DOOR); [m.deco(s*2.35,b+1.55,1.1,1.1,y-.08,W_ZHI) for s in(-1,1)]; [m.box((x,-2.6,b+1.4),(.24,.24,2.8),RED,bev=0) for x in(-3.3,-1.35,1.35,3.3)]; return m
-    doorset(m,0,y-.08,b,1.75,2.25,False,False); m.deco(0,b+2.62,1.0,.32,y-.04,D_TOP,DOOR); [window(m,s*2.35,y-.03,b+1.62,1.1,1.1,W_ZHI,'#8d3527',PLAIN) for s in(-1,1)]
-    for x in(-3.3,-1.35,1.35,3.3):
-        m.lathe((x,-2.6,b),[(.0,0),(.26,0),(.27,.10),(.20,.20),(.17,.24),(0,.24)],'#b8ab90',n=12,lay=STONE); m.cyl((x,-2.6,b+.2),(x,-2.6,b+2.72),.145,.13,RED,n=12,lay=PLAIN,jit=0)
-        for k in range(2): m.box((x,-2.6,b+2.62+k*.13),(.34+k*.34,.24,.11),['#4f7d8c','#a8483a'][k],bev=.02)
-    for s in(-1,1): m.deco(s*1.35,b+1.42,.24,1.75,-2.752,D_L if s<0 else D_R,DOOR)
-    beam(m,(-3.6,-2.6,b+2.90),(3.6,-2.6,b+2.90),.22,.26,'#8d3527',PLAIN); beam(m,(-3.6,-2.6,b+2.68),(3.6,-2.6,b+2.68),.12,.10,'#d6a23c',PLAIN)
-    for x in(-3.3,-1.35,1.35,3.3): beam(m,(x,-2.5,b+2.86),(x,y,b+2.86),.14,.18,WD)
-    m.box((0,-2.76,b+2.16),(2.44,.09,.66),'#3a241b',lay=BEAM,bev=.02); [lantern(m,s*2.33,-2.72,b+2.05,1.30) for s in(-1,1)]
-    m.box((0,-1.95,b+.78),(2.0,.62,.09),'#8d3527',bev=.015); [m.box((s*.88,-1.95+q*.22,b+.38),(.09,.09,.76),'#8d3527',bev=.01) for s in(-1,1) for q in(-1,1)]; m.add([(-.95,-2.272,b+.80),(.95,-2.272,b+.80),(.95,-2.272,b+.32),(-.95,-2.272,b+.32)],[[3,2,1,0]],'#d8a43c',jit=0)
-    for i in range(3): m.lathe((-.5+i*.5,-1.95,b+.82),[(0,0),(.08,0),(.15,.05),(.14,.05),(0,.03)],'#e9e2d0',n=9); [m.ball((-.5+i*.5+.06*math.cos(k*2.1),-1.95+.06*math.sin(k*2.1),b+.90+.05*(k==3)),.05,['#d9703a','#c9443a','#e2b84a'][i],u=6,v=4) for k in range(4)]
-    m.lathe((0,-5.6,0),[(0,.0),(.34,.0),(.36,.08),(.20,.20),(.20,.34),(.50,.55),(.60,.85),(.55,.98),(.47,.98),(.46,.86),(0,.84)],'#8a8263',n=18)
-    for s in(-1,1): m.tube([(s*.52,-5.6,.80),(s*.80,-5.6,.98),(s*.78,-5.6,1.28)],.048,'#8a8263',n=6)
-    for i in range(3): a=i*2.09; m.cyl((math.cos(a)*.24,-5.6+math.sin(a)*.24,.0),(math.cos(a)*.30,-5.6+math.sin(a)*.30,.30),.07,.05,'#8a8263',n=6)
-    for i in range(9): x,q=R.uniform(-.28,.28),R.uniform(-.24,.24); m.cyl((x,-5.6+q,.82),(x*1.1,-5.6+q*1.1,1.36),.010,.010,'#b8442f',n=4,cap=False)
-    for s in(-1,1):
-        m.cyl((s*4.55,-4.6,-.2),(s*4.55,-4.6,5.0),.055,.035,'#a99a55',n=7,lay=BAM); vs=[];fs=[]
-        for j in range(7): z=4.7-j*.42; sw=.10*math.sin(j*.9); vs+=[(s*4.62,-4.6+sw*.2,z),(s*(5.42),-4.6+sw,z)]
-        for j in range(6): f=[j*2,j*2+1,j*2+3,j*2+2]; fs+=[f,f[::-1]]
-        m.add(vs,fs,'#d8a43c',jit=0,smooth=False); m.add([(v[0]+(s*.12 if i%2==0 else -s*.12),v[1]+q*.012,v[2]-.10*(1-2*(i//2)/6)) for q in(-1,) for i,v in enumerate(vs)],[f for k,f in enumerate(fs) if k%2==(0 if s<0 else 1)],RED,jit=0)
-    return m
 def shrine():
     m=Mesh(); m.box((0,0,.06),(1.75,1.6,.42),None,lay=STONE,bev=.03,jit=0); [m.box((s*.52,.18,.72),(.18,1.0,.95),None,lay=STONE,bev=.02,jit=0) for s in(-1,1)]; m.box((0,.62,.72),(1.2,.14,.95),None,lay=STONE,bev=0,jit=0); m.box((0,.18,1.22),(1.36,1.12,.12),None,lay=STONE,bev=.02,jit=0); m.wall(-.44,.44,.27,1.16,.54,PLAIN,'#7d2f24')
     m.box((0,.30,.36),(.80,.40,.18),'#8d3527',bev=.02); m.lathe((0,.34,.45),[(.0,0),(.17,0),(.18,.16),(.13,.32),(.0,.36)],'#c0402f',n=10); m.ball((0,.30,.86),(.095,.09,.105),'#eec39a',u=9,v=7); m.ball((0,.25,.80),(.07,.05,.09),'#f2efe6',u=7,v=5); m.lathe((0,.31,.92),[(.10,0),(.10,.05),(.05,.10),(0,.11)],'#2f2a36',n=8); m.box((0,-.33,1.12),(.95,.03,.16),'#c23c2d',bev=0)
     for s in(-1,1): m.deco(s*.52,.72,.15,.80,-.335,D_L if s<0 else D_R,DOOR)
     tileroof(m,1.25,.86,1.30,.46,0,.10,over=.20,ridge='swallow',curve=.08,rafter=False); m.lathe((0,-.58,.27),[(0,0),(.12,0),(.17,.14),(.14,.16),(0,.13)],'#8a8263',n=10); [m.cyl((q*.05,-.58,.38),(q*.07,-.58,.66),.008,.008,'#b8442f',n=4,cap=False) for q in(-1,0,1)]; lantern(m,-.72,-.22,.92,.42,False); lantern(m,.72,-.22,.92,.42,False); return m
 # ======== 打鐵寮：四面通風的茅草寮。土造火爐、推拉木風箱、樹頭上的鐵砧、淬火水桶、木炭與打好的農具
-def smithy(lo=False):
+def smithy(lo=False,roof=None):      # roof：草頂的做法，由 works.py 傳入 parts.thatch
     m=Mesh(); IR='#4a4744'; IR2='#6b6761'
     for x in(-2.2,0,2.2):
         for y,h in((-1.45,2.18),(1.45,2.18)):
             if x==0 and y<0: continue
-            m.cyl((x,y,-.4),(x+.02,y,h),.085,.075,WD2,n=6 if lo else 8,lay=BEAM)
+            m.cyl((x,y,-.4),(x+.02,y,h),.085,.075,WD2,n=5 if lo else 8,lay=BEAM)
     for y in(-1.45,1.45): m.cyl((-2.55,y,2.16),(2.55,y,2.16),.07,.07,WD3,n=6,lay=BEAM)
     for x in(-2.2,2.2): m.cyl((x,-1.5,2.12),(x,1.5,2.12),.06,.06,WD3,n=6,lay=BEAM); m.cyl((x,0,2.12),(x,0,3.10),.05,.05,WD3,n=6,lay=BEAM)
-    thatchroof(m,4.7,1.95,2.16,1.05,0,0,over=.40,lo=lo,layers=4,sag=.09)
+    roof(m,2.75,1.95,2.16,1.05,lo=lo,nl=4,T=.22,seed=12,tone=(.55,.80),sag=.09)
     m.wall(-2.2,2.2,0,1.25,1.42,WEAVE)      # 後面編竹半牆
     m.cyl((-2.25,1.42,1.27),(2.25,1.42,1.27),.035,.035,'#a99a55',n=5,lay=BAM)
     # 火爐：土石砌、爐口朝前
-    m.box((-1.15,.72,.36),(1.30,.98,.72),None,lay=RUBBLE,bev=.03,jit=0); m.box((-1.15,.72,.74),(1.36,1.04,.08),'#8d7a63',lay=STONE,bev=.03)
-    for s in(-1,1): m.box((-1.15+s*.52,.80,.94),(.26,.80,.36),'#7d6a55',lay=RUBBLE,bev=.04)
-    m.box((-1.15,1.12,1.02),(1.10,.20,.52),'#7d6a55',lay=RUBBLE,bev=.04)
+    m.box((-1.15,.72,.36),(1.30,.98,.72),None,lay=RUBBLE,bev=0 if lo else .03,jit=0); m.box((-1.15,.72,.74),(1.36,1.04,.08),'#8d7a63',lay=STONE,bev=0 if lo else .03)
+    for s in(-1,1): m.box((-1.15+s*.52,.80,.94),(.26,.80,.36),'#7d6a55',lay=RUBBLE,bev=0 if lo else .04)
+    m.box((-1.15,1.12,1.02),(1.10,.20,.52),'#7d6a55',lay=RUBBLE,bev=0 if lo else .04)
     for i in range(9 if not lo else 4): a=i*2.4; r=.055*math.sqrt(i)*1.5; m.ball((-1.15+math.cos(a)*r*1.3,.72+math.sin(a)*r,.80+.03*(i%3)),.075,['#2a2422','#ff7a2c','#ffb24a'][i%3 if i<7 else 0],u=6,v=4,jit=.05)
     if lo: return m
     # 風箱（長木箱、拉桿朝外）
@@ -385,10 +282,10 @@ def redboat(big=True):   # 小的一種是渡口的雙槳船，同一個船形�
     P=lambda t,k,s,o=0.:(s*(sec[k][0]*kw(t)+o),t*L/2,(bt(t)+(sec[k][1])*(.72-bt(t)+sh(t))/.72 if k<3 else bt(t)))
     for s in(-1,1):
         for lo_,hi,col in((0,5,RD),(5,n,HU)):
-            vs=[P(-1+2*i/n,k,s) for i in range(lo_,hi+1) for k in range(4)]; r=hi-lo_; fs=[[i*4+k,i*4+k+1,(i+1)*4+k+1,(i+1)*4+k] for i in range(r) for k in range(3)]; m.add(vs,fs if s>0 else [f[::-1] for f in fs],col,lay=PLANK,jit=.02,smooth=False)
-        vi=[P(-1+2*i/n,k,s,-.06) for i in range(n+1) for k in range(3)]; fs=[[i*3+k,i*3+k+1,(i+1)*3+k+1,(i+1)*3+k] for i in range(n) for k in range(2)]; m.add(vi,[f[::-1] for f in fs] if s>0 else fs,'#9d7b55',lay=PLANK,jit=.02)
+            vs=[P(-1+2*i/n,k,s) for i in range(lo_,hi+1) for k in range(4)]; r=hi-lo_; fs=[[i*4+k,i*4+k+1,(i+1)*4+k+1,(i+1)*4+k] for i in range(r) for k in range(3)]; m.add(vs,fs if s>0 else [f[::-1] for f in fs],col,lay=PLANK,jit=.02,smooth=False,vuv=[((0,.27,.56,.86)[k]/1.25+.1*s,(-1+2*i/n)*L/3+k*.21) for i in range(lo_,hi+1) for k in range(4)])
+        vi=[P(-1+2*i/n,k,s,-.06) for i in range(n+1) for k in range(3)]; fs=[[i*3+k,i*3+k+1,(i+1)*3+k+1,(i+1)*3+k] for i in range(n) for k in range(2)]; m.add(vi,[f[::-1] for f in fs] if s>0 else fs,'#9d7b55',lay=PLANK,jit=.02,vuv=[((.05,.33,.62)[k]/1.25,(-1+2*i/n)*L/3+.4) for i in range(n+1) for k in range(3)])
         m.tube([(p[0],p[1],p[2]+.02) for p in(P(-1+2*i/n,0,s) for i in range(n+1))],.055,'#4e3a29',n=6,lay=BEAM); m.tube([(p[0]+s*.03,p[1],p[2]) for p in(P(-1+2*i/n,1,s) for i in range(n+1))],.045,'#5f452e',n=5,lay=BEAM)
-    b=[(s*P(-1+2*i/n,3,1)[0],(-1+2*i/n)*L/2,bt(-1+2*i/n)) for i in range(n+1) for s in(-1,1)]; m.add(b,[[i*2+1,i*2,i*2+2,i*2+3] for i in range(n)],HU,lay=PLANK,jit=0)
+    b=[(s*P(-1+2*i/n,3,1)[0],(-1+2*i/n)*L/2,bt(-1+2*i/n)) for i in range(n+1) for s in(-1,1)]; m.add(b,[[i*2+1,i*2,i*2+2,i*2+3] for i in range(n)],HU,lay=PLANK,jit=0,vuv=[(v[0]/1.25,v[1]/1.5) for v in b])
     for t,f in((-1,1),(1,-1)):   # 船頭與船尾的平板
         v=[P(t,k,-1) for k in range(4)]+[P(t,k,1) for k in range(3,-1,-1)]; m.add(v,[list(range(8))[::-1] if f<0 else list(range(8))],RD if t<0 else HU,lay=PLANK,jit=0)
     for i in range(1,8):          # 甲板橫板
@@ -441,23 +338,26 @@ def well():
         z0,z1=h*k/3,h*(k+1)/3
         for i in range(n):
             a0,a1=2*pi*(i+.5*(k%2)+.03)/n,2*pi*(i+1+.5*(k%2)-.03)/n; o=r1+q.uniform(-.02,.035); P=[(math.cos(a)*r,math.sin(a)*r,z) for z in(z0+.008,z1-.004) for a,r in((a0,r0),(a1,r0),(a1,o),(a0,o))]
-            m.add(P,[[0,1,2,3],[7,6,5,4],[6,7,3,2],[7,4,0,3],[5,6,2,1],[4,5,1,0]],'#9b978a',lay=STONE,jit=.10)
-    m.lathe((0,0,-.9),[(r0,0),(r0+.01,.95)],'#6d6a60',n=n,inside=True,lay=RUBBLE); m.lathe((0,0,-.32),[(0,0),(r0,0)],'#2e4a48',n=n,lay=PLAIN,jit=0)
+            m.add(P,[[0,1,2,3],[7,6,5,4],[6,7,3,2],[7,4,0,3],[5,6,2,1],[4,5,1,0]],'#9b978a',lay=LIME,jit=.10)
+    # 水面放在井欄裡、朝上：地形沒有挖洞，畫在地面下會被泥土蓋住。井筒也不往下伸，外框矮於一人高，地面快取才不會把井當成有屋簷的房子
+    m.lathe((0,0,-.02),[(r0+.02,0),(r0+.02,.55)],'#6d6a60',n=n,inside=True,lay=RUBBLE); m.lathe((0,0,.17),[(r0+.02,0),(0,0)],'#2e4a48',n=n,lay=PLAIN,jit=0)
     m.add([(math.cos(2*pi*i/16)*r,math.sin(2*pi*i/16)*r,z) for r,z in((.66,.05),(1.55,.045),(1.68,-.10)) for i in range(16)],[[j*16+i,j*16+(i+1)%16,(j+1)*16+(i+1)%16,(j+1)*16+i][::-1] for j in range(2) for i in range(16)],'#9b978a',lay=RUBBLE)
     def pail(x,y,z,k=1.): m.lathe((x,y,z),[(0,.02),(.105*k,.02),(.105*k,0),(.13*k,0),(.155*k,.25*k),(.135*k,.25*k),(.115*k,.05)],None,n=11,lay=PLANK); [m.lathe((x,y,z+zz*k),[(.137*k+.08*zz*k,0),(.143*k+.08*zz*k,.018)],'#b39a58',n=11,lay=BAM) for zz in(.05,.18)]; m.tube([(x+.142*k*math.cos(t),y,z+.24*k+.20*k*math.sin(t)) for t in np.linspace(0,pi,7)],.011,'#8a6a48',n=4)
-    pail(.98,-.52,.05); pail(1.12,.18,.05,.94); m.cyl((-.95,-.55,.05),(-.40,.36,.60),.022,.020,None,n=6,lay=BAM); m.tube([(.98,-.52,.49),(.80,-.40,.52),(.62,-.28,.58),(.50,-.16,.56),(.46,-.12,.2)],.012,'#b39a58',n=4,lay=PLAIN)
-    m.box((-1.12,.55,.10),(.66,.42,.13),'#9b978a',rot=(0,.03,.5),lay=STONE,bev=.03); return m   # 洗衣石板
+    pail(.98,-.52,.05); pail(1.12,.18,.05,.94); m.cyl((-1.35,-.55,.04),(-.30,-.02,.90),.022,.020,None,n=6,lay=BAM); m.tube([(.98,-.52,.49),(.80,-.40,.52),(.62,-.28,.58),(.50,-.16,.56),(.46,-.12,.2)],.012,'#b39a58',n=4,lay=PLAIN)
+    m.box((-1.12,.55,.10),(.66,.42,.13),'#9b978a',rot=(0,.03,.5),lay=LIME,bev=.03); return m   # 洗衣石板
 def mortar():
-    m=Mesh(); m.lathe((0,0,0),[(.24,-.05),(.27,.02),(.22,.10),(.30,.30),(.33,.46),(.27,.46),(.20,.28),(.09,.20),(0,.18)],'#9b978a',n=14,lay=STONE); m.lathe((0,0,.21),[(0,.04),(.10,.045),(.165,.02)],'#e6dcc6',n=10,lay=PLAIN)
+    m=Mesh(); RK=lambda c:(lambda p:tuple(x*(.86+.16*noise_(p.x*3.1,p.y*3.1,p.z*4.)+.10*noise_(p.x*11,p.y*11,p.z*12)) for x in lin(c))); m.lathe((0,0,0),[(.24,-.05),(.27,.02),(.22,.10),(.30,.30),(.33,.46),(.27,.46),(.20,.28),(.09,.20),(0,.18)],RK('#8f8b7e'),n=14,lay=PLAIN,hard=40); m.lathe((0,0,.21),[(0,.04),(.10,.045),(.165,.02)],'#e6dcc6',n=10,lay=PLAIN)
     m.cyl((.05,.02,.24),(.34,.10,1.10),.052,.050,None,n=8,lay=BEAM); m.cyl((.16,.05,.56),(.23,.07,.76),.034,.034,None,n=8,lay=BEAM); X=1.15   # 舂臼與木杵；石磨架在木桶上
     for a in(0,1,2,3): c,q=math.cos(a*pi/2+.78),math.sin(a*pi/2+.78); m.cyl((X+c*.40,q*.40,-.05),(X+c*.30,q*.30,.50),.036,.032,None,n=6,lay=BEAM)
-    m.box((X,0,.42),(.62,.07,.07),WD2,rot=(0,0,.78),lay=BEAM); m.box((X,0,.42),(.62,.07,.07),WD2,rot=(0,0,-.78),lay=BEAM); m.lathe((X,0,.47),[(0,0),(.36,0),(.38,.08),(.34,.08),(.32,.03),(0,.03)],'#85837a',n=16,lay=STONE); m.lathe((X,0,.50),[(0,0),(.235,0),(.235,.12),(0,.12)],'#9b978a',n=16,lay=STONE); m.lathe((X,0,.625),[(0,0),(.235,0),(.235,.125),(.20,.14),(.17,.115),(.05,.09),(0,.09)],'#9b978a',n=16,lay=STONE); m.cyl((X+.23,0,.69),(X+.46,.05,.69),.022,.02,None,n=6,lay=BEAM); m.cyl((X+.43,.05,.66),(X+.43,.05,.86),.018,.018,None,n=6,lay=BEAM)
+    m.box((X,0,.42),(.62,.07,.07),WD2,rot=(0,0,.78),lay=BEAM); m.box((X,0,.42),(.62,.07,.07),WD2,rot=(0,0,-.78),lay=BEAM); m.lathe((X,0,.47),[(0,0),(.36,0),(.38,.08),(.34,.08),(.32,.03),(0,.03)],RK('#7f7c71'),n=16,lay=PLAIN,hard=40); m.lathe((X,0,.50),[(0,0),(.235,0),(.235,.12),(0,.12)],RK('#8f8b7e'),n=16,lay=PLAIN,hard=40); m.lathe((X,0,.625),[(0,0),(.235,0),(.235,.125),(.20,.14),(.17,.115),(.05,.09),(0,.09)],RK('#97937f'),n=16,lay=PLAIN,hard=40); m.cyl((X+.23,0,.69),(X+.46,.05,.69),.022,.02,None,n=6,lay=BEAM); m.cyl((X+.43,.05,.66),(X+.43,.05,.86),.018,.018,None,n=6,lay=BEAM)
     m.lathe((.42,-.72,.0),[(0,.02),(.34,.02),(.40,.09),(.38,.09),(.33,.035)],None,n=16,lay=WEAVE,jit=0); m.ball((.42,-.72,.04),(.26,.26,.05),'#d8cba6',u=10,v=4); m.lathe((-.62,-.35,.0),[(0,.02),(.20,.02),(.27,.30),(.25,.30),(.19,.05)],None,n=12,lay=WEAVE,jit=0); m.ball((-.62,-.35,.22),(.22,.22,.09),'#cbb377',u=9,v=5); return m
 def vegplot():
     m=Mesh(); q=random.Random(8); MUDD='#7d6446'
-    def leaf(x,y,z,a,L,w,up,col,curl=.35):
-        c,s=math.cos(a),math.sin(a); P=[(x,y,z)]+[(x+c*L*t-s*w*k*o,y+s*L*t+c*w*k*o,z+L*(up*t-curl*t*t)+abs(o)*w*.28) for t,k in((.45,.80),(.82,1.),) for o in(-1,0,1)]+[(x+c*L*1.02,y+s*L*1.02,z+L*(up*1.02-curl*1.06))]
-        F=[[0,1,2],[0,2,3],[1,4,5,2],[2,5,6,3],[4,7,5],[5,7,6]]; m.add(P,F+[f[::-1] for f in F],col,lay=PLAIN,jit=.10,smooth=True)
+    def leaf(x,y,z,a,L,w,up,col,curl=.35,slim=False):
+        c,s=math.cos(a),math.sin(a); g=lambda t,o,h=0.:(x+c*L*t-s*w*o,y+s*L*t+c*w*o,z+L*(up*t-curl*t*t)+abs(o)*w*.28+h)
+        if slim: P=[g(0,-.7),g(0,.7),g(.55,1),g(.55,-1),g(1.02,0)]; F=[[0,1,2,3],[3,2,4]]
+        else: P=[g(0,0),g(.50,-.95),g(.55,0),g(.50,.95),g(1.02,0)]; F=[[0,1,2],[0,2,3],[1,4,2],[2,4,3]]
+        k=len(P); m.add(P+P,[f[::-1] for f in F]+[[a_+k for a_ in f] for f in F],col,lay=PLAIN,jit=.09,smooth=True)
     for r in range(3):   # 三畦：芥菜、蒜、番薯葉
         x0=-1.15+r*1.15; n=9; vs=[];fs=[]
         for i in range(n):
@@ -466,17 +366,17 @@ def vegplot():
         fs=[[i*5+j,i*5+j+1,(i+1)*5+j+1,(i+1)*5+j] for i in range(n-1) for j in range(4)]; m.add(vs,fs,MUDD,lay=PLAIN,jit=.09,smooth=True)
         if r==0:
             for i in range(8):
-                for o in(-1,1): x,y=x0+o*.19+q.uniform(-.03,.03),-1.55+i*.44+q.uniform(-.05,.05); k=q.uniform(.8,1.12); [leaf(x,y,.15,j*2.4+q.uniform(-.2,.2),(.15+.012*j)*k,.062*k,1.1-.10*j,q.choice(['#6f9a42','#7fa84a','#5f8a3a'])) for j in range(6)]
+                for o in(-1,1): x,y=x0+o*.19+q.uniform(-.03,.03),-1.55+i*.44+q.uniform(-.05,.05); k=q.uniform(.8,1.12); [leaf(x,y,.15,j*2.4+q.uniform(-.2,.2),(.19+.014*j)*k,.078*k,1.1-.10*j,q.choice(['#6f9a42','#7fa84a','#5f8a3a'])) for j in range(5)]
         elif r==1:
             for i in range(15):
-                for o in(-1,0,1): x,y=x0+o*.20+q.uniform(-.03,.03),-1.6+i*.23; [leaf(x,y,.15,q.uniform(0,6.28),.26*q.uniform(.8,1.1),.016,1.5,q.choice(['#8aa868','#7a9c5c']),.7) for j in range(2)]
+                for o in(-1,0,1): x,y=x0+o*.20+q.uniform(-.03,.03),-1.6+i*.23; [leaf(x,y,.15,q.uniform(0,6.28),.26*q.uniform(.8,1.1),.013,1.5,q.choice(['#8aa868','#7a9c5c']),.7,True) for j in range(2)]
         else:
             for i in range(46): x,y=x0+q.uniform(-.38,.38),q.uniform(-1.7,1.7); leaf(x,y,.13+q.uniform(0,.05),q.uniform(0,6.28),.13,.055,.45,q.choice(['#4f7f3a','#5d8d42','#6a8a48']),.3)
     # 竹籬：防雞鴨啄菜
     W,D=1.95,2.1
     for (ax,ay),(bx,by) in(((-W,-D),(W,-D)),((W,-D),(W,D)),((W,D),(-W,D)),((-W,D),(-W,-.55))):
         L=math.hypot(bx-ax,by-ay); k=int(L/.30)
-        for i in range(k+1): x,y=ax+(bx-ax)*i/k,ay+(by-ay)*i/k; m.cyl((x,y,-.15),(x+q.uniform(-.03,.03),y+q.uniform(-.03,.03),.66+q.uniform(-.07,.08)),.017,.014,None,n=4,lay=BAM,cap=False)
+        for i in range(k+1): x,y=ax+(bx-ax)*i/k,ay+(by-ay)*i/k; m.cyl((x,y,-.35),(x+q.uniform(-.03,.03),y+q.uniform(-.03,.03),.66+q.uniform(-.07,.08)),.017,.014,None,n=4,lay=BAM,cap=False)
         for z in(.22,.48): m.cyl((ax,ay,z),(bx,by,z+q.uniform(-.02,.02)),.015,.015,None,n=4,lay=BAM,cap=False)
     return m
 def laundry():
@@ -496,6 +396,4 @@ def laundry():
     X=.28; cloth([(X-.24,1.73,.80),(X-.02,1.73,.82)],'#5a6a78'); cloth([(X+.02,1.73,.82),(X+.24,1.73,.80)],'#5a6a78'); cloth([(X-.24,1.73,1.36),(X,1.74,1.34),(X+.24,1.73,1.36)],'#5a6a78')
     X=1.18; cloth([(X-.34,1.73,1.12),(X-.11,1.73,1.10),(X+.11,1.73,1.11),(X+.34,1.73,1.12)],'#d8cfb8'); return m
 def build(names=None):
-    for n,f in(('house_thatch',caocuo),('house_tile',lambda lo=False: wacuo(lo,lant='lamp')),('shop',shop),('manor',manor),('temple',temple)):
-        fin(f(False),n,1.6); fin(f(True),n+'_L',1.6,.7,8)
-    fin(shrine(),'shrine',.8); fin(smithy(),'smithy',1.0); fin(smithy(True),'smithy_L',1.0,.7,8); fin(teaset(),'teaset',.6); fin(well(),'well',.8); fin(mortar(),'mortar',.6); fin(vegplot(),'vegplot',.5); fin(laundry(),'laundry',.8); fin(redboat(),'redboat',.9); fin(redboat(False),'boat',.7)
+    fin(shrine(),'shrine',.8); fin(teaset(),'teaset',.6); fin(well(),'well',.8); fin(mortar(),'mortar',.6); fin(vegplot(),'vegplot',.5); fin(laundry(),'laundry',.8); fin(redboat(),'redboat',.9); fin(redboat(False),'boat',.7)

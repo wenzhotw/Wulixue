@@ -6,21 +6,23 @@ R=random.Random(5); pi=math.pi
 def lin(h):
     if not isinstance(h,str): return tuple(h)
     v=[int(h[i:i+2],16)/255 for i in(1,3,5)]; return tuple(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in v)
+def turn(N,M):   # 指定的法線跟著模型一起轉
+    q=M.to_3x3().normalized(); return [None if n is None else [(q@Vector(x)).normalized()[:] for x in n] for n in N]
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 class Mesh:
-    def __init__(s): s.v=[];s.f=[];s.c=[];s.sm=[];s.uv=[];s.n=[]
+    def __init__(s): s.v=[];s.f=[];s.c=[];s.sm=[];s.uv=[];s.n=[];s.pt=[]
     def add(s,vs,fs,col,smooth=False,jit=.05,grad=0.,uvs=None,nrm=None):
         o=len(s.v); s.v+= [Vector(v) for v in vs]; zs=[v[2] for v in vs]; z0,z1=min(zs),max(zs)+1e-6
         cl=lin(col) if isinstance(col,str) else None
-        seen=set()
+        seen=set(); one=1+R.uniform(-jit,jit) if smooth and jit<.1 else None   # 平滑面整片同一個色差，相鄰的面才共用得到頂點
         for i,f in enumerate(fs):
             key=frozenset(f); g_=[o+a for a in f]
             if key in seen: g_=list(range(len(s.v),len(s.v)+len(f))); s.v+=[Vector(vs[a]) for a in f]
-            seen.add(key); s.f.append(g_); j=1+R.uniform(-jit,jit); cc=[]
+            seen.add(key); s.f.append(g_); j=one or 1+R.uniform(-jit,jit); cc=[]
             for a in f:
                 b=cl if cl else lin(col(Vector(vs[a]))); g=j*(1+grad*((vs[a][2]-z0)/(z1-z0)-.5)*2); cc.append(tuple(max(0,x*g) for x in b)+(1,))
-            s.c.append(cc); s.sm.append(smooth); s.uv.append(uvs[i] if uvs else [(0,0)]*len(f)); s.n.append(nrm[i] if nrm else None)
+            s.c.append(cc); s.sm.append(smooth); s.uv.append(uvs[i] if uvs else [(0,0)]*len(f)); s.n.append(nrm[i] if nrm else None); s.pt.append(o)
         return s
     def bm(s,b,col,M=None,**k):
         if M is not None: b.transform(M)
@@ -81,40 +83,63 @@ class Mesh:
             return tuple(x) if not post else post(p,x)
         vs=[v.co[:] for v in me.vertices]; cs=[cf(Vector(v)) for v in vs]; o_=len(s.v); s.v+=[Vector(v) for v in vs]
         for p in me.polygons:
-            s.f.append([o_+a for a in p.vertices]); s.c.append([(*cs[a],1) for a in p.vertices]); s.sm.append(True); s.uv.append([(0,0)]*len(p.vertices)); s.n.append(None)
+            s.f.append([o_+a for a in p.vertices]); s.c.append([(*cs[a],1) for a in p.vertices]); s.sm.append(True); s.uv.append([(0,0)]*len(p.vertices)); s.n.append(None); s.pt.append(o_)
         bpy.data.objects.remove(o); return s
     def mirror(s):
         n=len(s.v); s.v+=[Vector((-v.x,v.y,v.z)) for v in s.v]; k=len(s.f)
-        for i in range(k): s.f.append([a+n for a in s.f[i]][::-1]); s.c.append(s.c[i][::-1]); s.sm.append(s.sm[i]); s.uv.append(s.uv[i][::-1]); s.n.append(None)
+        for i in range(k): s.f.append([a+n for a in s.f[i]][::-1]); s.c.append(s.c[i][::-1]); s.sm.append(s.sm[i]); s.uv.append(s.uv[i][::-1]); s.n.append([(-x[0],x[1],x[2]) for x in s.n[i]][::-1] if s.n[i] is not None else None); s.pt.append(s.pt[i]+n)
         return s
     def xf(s,M):
-        s.v=[M@v for v in s.v]; return s
+        s.v=[M@v for v in s.v]; s.n=turn(s.n,M); return s
     def join(s,o,M=None):
-        n=len(s.v); s.v+=[(M@v if M else v.copy()) for v in o.v]; s.f+=[[a+n for a in f] for f in o.f]; s.c+=[list(c) for c in o.c]; s.sm+=o.sm; s.uv+=o.uv; s.n+=o.n; return s
+        n=len(s.v); s.v+=[(M@v if M else v.copy()) for v in o.v]; s.f+=[[a+n for a in f] for f in o.f]; s.c+=[list(c) for c in o.c]; s.sm+=o.sm; s.uv+=o.uv; s.n+=turn(o.n,M) if M else o.n; s.pt+=[p+n for p in o.pt]; return s
+    def normals(s):
+        """每個面每個角的法線：有指定的照用，平滑面取相鄰面的面積加權平均，其餘用面法線"""
+        FN=[]; acc={}
+        for i,f in enumerate(s.f):
+            P=[s.v[a] for a in f]; n=(P[1]-P[0]).cross(P[2]-P[0]) if len(P)==3 else (P[2]-P[0]).cross(P[3]-P[1]); FN.append(n)
+            if s.sm[i] and s.n[i] is None:
+                for a in f: acc[a]=acc.get(a,Vector())+n
+        out=[]
+        for i,f in enumerate(s.f):
+            if s.n[i] is not None: out.append([Vector(x).normalized() for x in s.n[i]])
+            elif s.sm[i]: out.append([(acc[a] if acc[a].length>1e-12 else FN[i]).normalized() for a in f])
+            else: out.append([FN[i].normalized()]*len(f))
+        return out
     def ao(s,dist=1.,st=.75,rays=14,ground=False):
-        bv=BVHTree.FromPolygons([v[:] for v in s.v],s.f); RR=random.Random(1); D=[]
+        """頂點遮蔽。平滑面以頂點為單位算一次，同一頂點各面拿到一樣的值，封包時才合得起來"""
+        bv=BVHTree.FromPolygons([v[:] for v in s.v],s.f); RR=random.Random(1); D=[]; NN=s.normals()
         for i in range(rays):
             z=(i+.5)/rays; a=i*2.39996; q=math.sqrt(1-z*z); D.append(Vector((q*math.cos(a),q*math.sin(a),z)))
+        def occ(p,n,cen):
+            Q=n.to_track_quat('Z','Y'); t=cen-p; t-=n*t.dot(n); o=p+t*.18+n*.005*max(1,dist); h=0     # 只沿切面往內縮，圓形物件的取樣點才不會掉進表面裡
+            for d in D:
+                w=Q@d
+                if ground and w.z<0 and o.z/-w.z<dist: h+=.8*(1-o.z/-w.z/dist); continue
+                r=bv.ray_cast(o,w,dist)
+                if r[0]: h+=1-r[3]/dist*.6
+            return max(.15,1-st*h/rays)
+        C=[sum((s.v[a] for a in f),Vector())/len(f) for f in s.f]; cen={}; K={}
         for i,f in enumerate(s.f):
-            P=[s.v[a] for a in f]; 
-            n=(P[1]-P[0]).cross(P[2]-P[0]) if len(P)==3 else (P[2]-P[0]).cross(P[3]-P[1])
-            if n.length<1e-12: continue
-            n.normalize(); cen=sum(P,Vector())/len(P); Q=n.to_track_quat('Z','Y')
-            for j,p in enumerate(P):
-                o=p.lerp(cen,.18)+n*.004*max(1,dist); h=0
-                for d in D:
-                    w=Q@d
-                    if ground and w.z<0 and o.z/-w.z<dist: h+=.8*(1-o.z/-w.z/dist); continue
-                    r=bv.ray_cast(o,w,dist)
-                    if r[0]: h+=1-r[3]/dist*.6
-                k=max(.15,1-st*h/rays); c=s.c[i][j]; s.c[i][j]=(c[0]*k,c[1]*(k**.95),c[2]*(k**.85),1)
+            if s.sm[i] or s.n[i] is not None:
+                for a in f: c=cen.setdefault(a,[Vector(),0]); c[0]+=C[i]; c[1]+=1
+        for i,f in enumerate(s.f):
+            sh=s.sm[i] or s.n[i] is not None
+            for j,a in enumerate(f):
+                n=NN[i][j]
+                if n.length<1e-6: continue
+                if sh:
+                    if a not in K: K[a]=occ(s.v[a],n,cen[a][0]/cen[a][1])
+                    k=K[a]
+                else: k=occ(s.v[a],n,C[i])
+                c=s.c[i][j]; s.c[i][j]=(c[0]*k,c[1]*(k**.95),c[2]*(k**.85),1)
         return s
     def obj(s,name,parent=None,at=(0,0,0),uv=False,mat='vc'):
         me=bpy.data.meshes.new(name); A=Vector(at); me.from_pydata([(v-A)[:] for v in s.v],[],s.f); me.polygons.foreach_set('use_smooth',s.sm)
         ca=me.color_attributes.new('Color','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',np.array([x for f in s.c for c in f for x in c],np.float32))
         if uv:
             u=me.uv_layers.new(name='UV'); u.data.foreach_set('uv',np.array([x for f in s.uv for c in f for x in c],np.float32))
-        if any(n is not None for n in s.n): me.normals_split_custom_set([tuple(x) for f in s.n for x in f])
+        if any(n is not None for n in s.n): me.normals_split_custom_set([tuple(x) for f in s.normals() for x in f])
         m=bpy.data.materials.get(mat) or bpy.data.materials.new(mat); me.materials.append(m)
         o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); o.location=Vector(at)-(Vector(parent['at']) if parent else Vector()); o['at']=tuple(at)
         if parent: o.parent=parent

@@ -3,10 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>霧里薛：拳山物靈圖卷</title>
-<meta name="claude:search" content="3D 開放世界探索遊戲，背景是清光緒十七年（1891）的木柵與景美溪河谷。玩家是年輕畫師，潛行靠近原創的物靈，用墨圈描繪牠們，完成圖鑑與主線，並閱讀地名碑認識在地歷史。地形依真實高程製作，圖卷另收六種真實鳥獸。水彩筆觸的野外冒險，支援手機觸控與鍵盤滑鼠。">
+<meta name="claude:search" content="3D 開放世界探索遊戲，背景是清光緒十七年（1891）的木柵與景美溪河谷。玩家是年輕畫師，潛行靠近原創的物靈，用墨圈描繪牠們，完成圖鑑與主線，並閱讀地名碑認識在地歷史。地形依真實高程製作，圖卷另收七種真實鳥獸。水彩筆觸的野外冒險，支援手機觸控與鍵盤滑鼠。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f3ead6">
+<meta name="color-scheme" content="only light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="霧里薛">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon/192.png">
+<link rel="apple-touch-icon" href="assets/icon/180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<!-- media="print"：字型的樣式表不擋畫面，載好之後由 js/boot.js 換成 all -->
+<link data-font rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Serif+TC:wght@700;900&display=swap">
 <style>
 :root{--ink:#26221d;--paper:#f3ead6;--paper2:#e6d8bb;--red:#a8372a;--blue:#2d5078;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -17,6 +28,74 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;line-height:1.2}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<!-- 預載清單：由 blender/bundle.py 產生 -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.min.js" crossorigin>
+<link rel="modulepreload" href="js/boot.js">
+<link rel="modulepreload" href="js/worker-decode.js">
+<link rel="modulepreload" href="js/more.js">
+<link rel="modulepreload" href="js/loader.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/paths.js">
+<link rel="modulepreload" href="assets/pack/manifest.js">
+<link rel="modulepreload" href="js/device.js">
+<link rel="modulepreload" href="js/keep.js">
+<link rel="modulepreload" href="js/gate.js">
+<link rel="modulepreload" href="js/core.js">
+<link rel="modulepreload" href="js/env.js">
+<link rel="modulepreload" href="js/skins.js">
+<link rel="modulepreload" href="js/stream.js">
+<link rel="modulepreload" href="js/warm.js">
+<link rel="modulepreload" href="js/mat.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/actors.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/perf.js">
+<link rel="modulepreload" href="js/pace.js">
+<link rel="modulepreload" href="js/shadow.js">
+<link rel="modulepreload" href="js/batch.js">
+<link rel="modulepreload" href="js/upscale.js">
+<link rel="modulepreload" href="js/layout.js">
+<link rel="modulepreload" href="js/life.js">
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/tales.js">
+<link rel="modulepreload" href="js/geo.js">
+<link rel="modulepreload" href="js/land.js">
+<link rel="modulepreload" href="js/places.js">
+<link rel="modulepreload" href="js/yard.js">
+<link rel="modulepreload" href="js/terrain.js">
+<link rel="modulepreload" href="js/water.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/grass.js">
+<link rel="modulepreload" href="js/sets.js">
+<link rel="modulepreload" href="js/occlude.js">
+<link rel="modulepreload" href="js/plants.js">
+<link rel="modulepreload" href="js/anim.js">
+<link rel="modulepreload" href="js/hero.js">
+<link rel="modulepreload" href="js/npc.js">
+<link rel="modulepreload" href="js/walkers.js">
+<link rel="modulepreload" href="js/critters.js">
+<link rel="modulepreload" href="js/spirits.js">
+<link rel="modulepreload" href="js/blobs.js">
+<link rel="modulepreload" href="js/dragon.js">
+<link rel="modulepreload" href="js/build.js">
+<link rel="modulepreload" href="js/fauna.js">
+<link rel="modulepreload" href="js/type.js">
+<link rel="modulepreload" href="js/casters.js">
+<link rel="modulepreload" href="js/beast.js">
+<link rel="modulepreload" href="js/ink.js">
+<link rel="modulepreload" href="js/matrices.js">
+<link rel="modulepreload" href="js/groundcache.js">
+<link rel="modulepreload" href="js/groundpaint.js">
+<link rel="modulepreload" href="js/trodden.js">
+<link rel="modulepreload" href="js/impostor.js">
+<link rel="modulepreload" href="js/leaf.js">
+<link rel="modulepreload" href="js/flora.js">
+<link rel="modulepreload" href="js/stance.js">
+<link rel="modulepreload" href="js/human.js">
+<link rel="modulepreload" href="js/groundbrush.js">
+<!-- 預載清單結束 -->
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="遊戲畫面"></canvas>
@@ -30,13 +109,14 @@ h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;
 #title .seal{display:inline-block;background:var(--red);color:#fbeedb;font:700 16px/1.15 "Noto Serif TC",serif;padding:8px 7px;border-radius:5px;margin-top:14px;text-shadow:none;writing-mode:vertical-rl}
 #go{min-width:230px;min-height:58px;background:var(--ink);color:var(--paper);font-size:21px;border-radius:4px 14px 5px 12px;padding:6px 34px}
 #again{min-height:44px;color:#fff;margin-top:8px;padding:0 18px;text-shadow:0 1px 5px #000}
+#retry{min-height:48px;margin-top:12px;padding:0 30px;background:var(--ink);color:var(--paper);border-radius:4px 14px 5px 12px;order:9}
 #bar{width:min(70vw,320px);height:6px;background:#26221d2b;border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:4%;background:var(--ink);transition:width .3s}
 .who2{display:flex;gap:8px;margin-bottom:12px}.who2 button{min-height:40px;padding:4px 16px;border-radius:4px 11px 5px 10px;background:#f3ead6cc;font-size:16.5px}.who2 button.on{background:var(--red);color:#fff3e0}
 .act{display:flex;flex-direction:column;align-items:center}.act p{margin:10px 0 0;font-size:15px;color:#fff;text-shadow:0 1px 5px #000a;text-align:center}.load .act p{color:var(--ink);text-shadow:none}
 </style>
 <div id="title" class="load">
  <div class="name"><h1>霧里薛</h1><div class="sub">拳山物靈圖卷</div><div class="seal">光緒十七年</div></div>
- <div class="act"><div id="bar"><i></i></div><div class="who2" id="pick" hidden><button data-h="hero">少女畫師</button><button data-h="hero_m">少年畫師</button></div><button id="go" hidden>展開圖卷</button><button id="again" hidden>重新開始</button><p id="tip">研墨中，請稍候</p></div>
+ <div class="act"><div id="bar"><i></i></div><div class="who2" id="pick" hidden><button data-h="hero">少女畫師</button><button data-h="hero_m">少年畫師</button></div><button id="go" hidden>展開圖卷</button><button id="again" hidden>重新開始</button><button id="retry" hidden>再試一次</button><p id="tip">研墨中，請稍候</p></div>
 </div>
 
 <style>
@@ -45,6 +125,7 @@ h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;
 #hud::before{content:"";position:absolute;inset:0 0 auto;height:calc(var(--t) + 118px);background:linear-gradient(#1a222070,#1a222000)}#comp span{position:absolute;top:2px;transform:translateX(-50%);color:#fff;font:700 17px/26px "Noto Serif TC",serif;text-shadow:0 0 4px #000b,0 1px 2px #000b}#comp .q{width:16px;height:16px;top:7px;background:var(--red);border:2px solid #fff;rotate:45deg}
 #quest{position:absolute;left:calc(var(--l) + 12px);top:calc(var(--t) + 48px);max-width:min(56vw,300px);color:#fff;text-shadow:0 0 5px #000c,0 1px 2px #000c;padding-left:14px;border-left:3px solid var(--red);line-height:1.4}
 #quest b{display:block;font:900 18px/1.35 "Noto Serif TC",serif}#quest span{font-size:15.5px}
+#rev{position:fixed;z-index:7;left:calc(var(--l) + 5px);bottom:calc(var(--b) + 8px);writing-mode:vertical-rl;font:500 12px/1.5 "LXGW WenKai TC",serif;letter-spacing:.08em;color:#fff;background:#a8402c;padding:7px 1px;border-radius:2px 5px 2px 5px;pointer-events:none;opacity:.86}
 #tr{position:absolute;right:calc(var(--r) + 10px);top:calc(var(--t) + 44px);display:flex;flex-direction:column;gap:8px}
 .ib{width:50px;height:50px;border-radius:12px 16px 11px 15px;background:#f3ead6e8;color:var(--ink);font:900 19px/50px "Noto Serif TC",serif;text-align:center;box-shadow:0 2px 0 #26221d55}
 #clock{position:absolute;right:calc(var(--r) + 12px);top:calc(var(--t) + 10px);color:#fff;font-size:15.5px;text-shadow:0 0 4px #000c,0 1px 2px #000b}
@@ -55,7 +136,7 @@ h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;
 #pad #bS{width:86px;height:86px;right:0;bottom:64px;font-size:33px;background:var(--red);color:#fff3e0}#pad #bS.on{background:var(--ink)}#pad #bJ{right:78px;bottom:0;width:70px;height:70px}#pad #bC{right:0;bottom:-8px}#pad #bB{right:96px;bottom:86px}#pad #bR{right:158px;bottom:22px;width:56px;height:56px;font-size:18px}#pad #bD{right:161px;bottom:86px;width:54px;height:54px;font-size:18px}#ret.bk svg{filter:drop-shadow(0 0 6px #ffd98a)}
 #bS.pulse{animation:pu 1.1s infinite}@keyframes pu{50%{box-shadow:0 0 0 13px #a8372a55}}#bB em{position:absolute;right:-3px;top:-4px;min-width:23px;height:23px;border-radius:12px;background:var(--ink);color:#fff;font:700 14px/23px "Noto Serif TC",serif}
 #pad:not(.touch){display:none}
-#perf{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:3;background:#000a;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none}#perf pre{margin:0;font:inherit;line-height:1.5}#perf button{pointer-events:auto;margin-top:6px;min-height:36px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#222;font:inherit}#perf textarea{display:block;pointer-events:auto;width:200px;height:60px}
+#perf{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:3;background:#000a;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none}#perf pre{margin:0;font:inherit;line-height:1.5}#perf button{pointer-events:auto;margin-top:6px;min-height:36px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#222;font:inherit}#perf textarea{display:block;pointer-events:auto;width:200px;height:60px;-webkit-user-select:text;user-select:text;touch-action:auto}
 #keys{position:absolute;right:calc(var(--r) + 14px);bottom:calc(var(--b) + 12px);color:#fff;text-shadow:0 0 4px #000c,0 1px 2px #000b;font-size:15px;text-align:right;line-height:1.75}#keys span{margin-left:14px;white-space:nowrap}#keys b{display:inline-block;background:#f3ead6e0;color:var(--ink);text-shadow:none;border-radius:4px;padding:0 7px;margin-left:8px;line-height:1.45}
 #use{position:absolute;left:50%;bottom:calc(var(--b) + 24vh);transform:translateX(-50%);min-height:48px;background:#f3ead6f2;border-radius:6px 16px 7px 14px;padding:6px 22px;font-size:18px;box-shadow:0 2px 0 #26221d66;white-space:nowrap}#use b{background:var(--ink);color:var(--paper);border-radius:4px;padding:0 7px;margin-right:8px;font-size:15px}
 #ret{position:absolute;left:50%;top:50%;width:min(52vmin,330px);height:min(52vmin,330px);transform:translate(-50%,-50%)}#ret svg{width:100%;height:100%;overflow:visible}#ret p{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin:12px 0;color:#fff;text-shadow:0 0 5px #000d,0 1px 2px #000d;white-space:nowrap;font-size:17px}
@@ -65,6 +146,12 @@ h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;
 #vig{position:absolute;inset:0;transition:opacity .35s;opacity:0;background:radial-gradient(ellipse at 50% 50%,#0000 48%,#2a3a1ecc)}#hud.hid #vig{opacity:.75}
 @media(max-height:480px){#title{align-items:flex-end;padding:calc(var(--t) + 16px) calc(var(--r,0px) + 5vw) calc(var(--b) + 12px)}#title .name,#title .act{width:min(300px,42vw)}#title h1{font-size:62px}#title .seal{writing-mode:horizontal-tb;margin-top:8px;padding:5px 9px}#title #tip{margin:0;min-height:0}#go{min-height:50px}#quest span{font-size:14.5px}#tr{flex-direction:row;top:calc(var(--t) + 36px)}.ib{width:46px;height:46px;line-height:46px}#pad{transform:scale(.88);transform-origin:100% 100%}#use{bottom:calc(var(--b) + 16px)}#card{bottom:calc(var(--b) + 14px)}}
 </style>
+<style>
+#lost{position:fixed;inset:0;z-index:60;background:var(--paper);display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;text-align:center}
+#lost p{margin:0;max-width:22em}#lostB{min-height:52px;margin-top:10px;padding:0 34px;background:var(--ink);color:var(--paper);font-size:19px;border-radius:4px 14px 5px 12px}
+</style>
+<div id="lost" role="alert" hidden><h2>畫面中斷了</h2><p>手機切出去太久，或記憶體不夠時會這樣。進度已經存好，重新載入就會回到剛才的地方。</p><button id="lostB">重新載入</button></div>
+<div id="rev" hidden>審閱版　未經族人審訂，請勿轉傳</div>
 <div id="hud" class="off">
  <div id="vig"></div><div id="marks"></div>
  <div id="comp"></div><div id="clock"></div>
@@ -81,7 +168,7 @@ h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;
 <div id="ph" hidden><button data-s="">站著</button><button data-s="wave">揮手</button><button data-s="draw">作畫</button><button data-s="hat">扶笠</button><i></i><button data-z="-1">近</button><button data-z="1">遠</button><button id="phx">離開</button></div>
 
 <style>
-#hud>*{transition:opacity .3s}#hud.ride>:not(#toast){opacity:0!important;pointer-events:none}body:has(#dlg:not([hidden])) #hud>*{opacity:0!important;pointer-events:none}
+#hud>*{transition:opacity .3s}#hud.ride>:not(#toast){opacity:0!important;pointer-events:none}body:has(#dlg:not([hidden])) #hud>*,body:has(#mount.on) #hud>*{opacity:0!important;pointer-events:none}
 #dlg{position:fixed;inset:0;z-index:12;display:flex;align-items:flex-end;justify-content:center;padding:0 12px calc(var(--b) + 16px)}
 #dlg .bx{width:min(720px,100%);background:var(--paper);border-radius:5px 20px 6px 18px;padding:26px 24px 18px;min-height:142px;position:relative;box-shadow:0 6px 24px #0005}#dlg .who{position:absolute;top:-19px;left:18px;background:var(--red);color:#fff1de;font:700 18px/36px "Noto Serif TC",serif;padding:0 16px;border-radius:4px 10px 4px 9px}#dlg .who:empty{display:none}#dlg p{margin:0;font-size:19px;line-height:1.72;min-height:3.4em}#dlg .nx{position:absolute;right:20px;bottom:10px;color:var(--red);animation:bob 1s infinite alternate}@keyframes bob{to{transform:translateY(4px)}}
 #dlg.nar{align-items:center;background:#141a1cb8;padding:20px}#dlg.nar.sc{background:linear-gradient(#0000 45%,#10181ae0);align-items:flex-end;padding-bottom:3vh}#dlg.nar .bx{background:none;box-shadow:none;color:#f7efdf;text-align:center}#dlg.nar p{font-size:21px}#dlg.nar .nx{position:static;color:#f7efdf;margin-top:18px}
@@ -94,18 +181,22 @@ h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;margin:0;
 .pan header{display:flex;align-items:center;gap:6px;padding-bottom:10px;border-bottom:2px solid var(--ink)}.pan header h2{font-size:25px;margin-right:auto}.pan header button{min-height:44px;padding:0 14px;border-radius:4px 11px 5px 10px}.pan header button.on{background:var(--ink);color:var(--paper)}.pan .x{background:var(--red);color:#fff1de}
 #bk .g{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px 26px;padding:14px 2px 30px;align-content:start}
 .sp{display:grid;grid-template-columns:140px 1fr;align-content:start;gap:6px 12px;border-bottom:1px solid #26221d30;padding-bottom:14px}.sp canvas{width:140px;height:140px}.sp h3{font-size:23px}.sp .k{color:var(--red);font-size:15px}.sp p{margin:4px 0;font-size:15.5px;line-height:1.55}.sp ul{list-style:none;margin:6px 0 0;padding:0;font-size:14.5px;line-height:1.7;grid-column:1/-1;display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 18px;white-space:nowrap}.sp li::before{content:"○ ";color:#26221d88}.sp li.ok::before{content:"● ";color:var(--red)}
+.tl{border-bottom:1px solid #26221d30;padding-bottom:12px}.tl .tp{display:block;width:100%;aspect-ratio:8/5;border-radius:3px 12px 4px 10px;background:#efe3c8;box-shadow:inset 0 0 34px #b99a6440}.tl .tp.no{background:#26221d12;box-shadow:none}.tl .tp.own{background:#fbf6e9;box-shadow:none;border:2px solid #26221d}#bk .pend{grid-column:1/-1;max-width:34em;margin:4px 0 8px}.tl h3{font-size:22px;display:flex;gap:10px;align-items:center;margin-top:10px}.tl em{font:400 14px/1.5 "LXGW WenKai TC",serif;border:1px solid var(--red);color:var(--red);padding:0 8px;border-radius:3px}.tl p{margin:6px 0;font-size:16.5px}.tl .bl{padding-left:12px;border-left:3px solid #26221d40}.tl small{font-size:14px;color:#26221dbb;display:block}
 .pl{border-bottom:1px solid #26221d30;padding-bottom:12px}.pl h3{font-size:22px;display:flex;gap:10px;align-items:center}.pl em{font:400 14px/1.5 "LXGW WenKai TC",serif;border:1px solid var(--red);color:var(--red);padding:0 8px;border-radius:3px}.pl p{margin:6px 0;font-size:16.5px}.pl small{font-size:14px;color:#26221dbb;display:block}
 #mp .w{flex:1;min-height:0;position:relative;margin-top:10px;container-type:size}#mp canvas{position:absolute;inset:0;margin:auto;width:min(100cqw,100cqh);height:min(100cqw,100cqh);touch-action:manipulation}#mp p{margin:6px 0 0;text-align:center;font-size:15.5px}
 #st .f{max-width:560px;width:100%;margin:8px auto;display:grid;gap:18px}#st label{display:grid;grid-template-columns:6em 1fr;align-items:center;gap:12px;min-height:44px}#st input{width:100%;accent-color:var(--red);height:32px}.sg{display:flex;gap:6px}.sg button{flex:1;min-height:44px;background:var(--paper2);border-radius:4px 10px 5px 9px}.sg .on{background:var(--ink);color:var(--paper)}#st .hp{font-size:16px;line-height:1.75}
 body.photo #hud{opacity:0!important;pointer-events:none}#ph{position:fixed;left:50%;bottom:calc(var(--b) + 18px);transform:translateX(-50%);z-index:11;display:flex;gap:6px;align-items:center;transition:opacity .5s;max-width:96vw}#ph[hidden]{display:none}#ph.dim{opacity:0}#ph button{min-height:44px;padding:0 15px;background:#f3ead6ee;color:var(--ink);border-radius:4px 11px 5px 10px;white-space:nowrap;font-size:16px}#ph .on{background:var(--ink);color:var(--paper)}#ph #phx{background:var(--red);color:#fff1de}#ph i{width:8px}@media(max-width:560px){#ph{gap:4px}#ph button{padding:0 9px;font-size:14.5px}#ph i{display:none}}
-#fade{position:fixed;inset:0;z-index:15;background:#10181a;opacity:0;pointer-events:none;transition:opacity .55s}#fade.on{opacity:1}
+#mount{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}#mount i{position:absolute;left:0;right:0;height:max(26px,7.5vh);background:repeating-linear-gradient(45deg,#0000 0 7px,#fff1 7px 8px),repeating-linear-gradient(-45deg,#0000 0 7px,#0000000d 7px 8px),#7c6a49;transition:transform .9s cubic-bezier(.2,.7,.2,1)}#mount i:first-child{top:0;border-bottom:3px solid #d9c79c;transform:translateY(-110%)}#mount i:last-child{bottom:0;border-top:3px solid #d9c79c;transform:translateY(110%)}#mount.on i{transform:none}
+#fade{position:fixed;inset:0;z-index:15;background:#10181a;opacity:0;pointer-events:none;transition:opacity .55s}#fade.on{opacity:1}#fade p{position:absolute;inset:auto 0 12vh;margin:0;text-align:center;color:#f3ead6;opacity:0;transition:opacity .6s}#fade.wait p{opacity:.85}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+@media(max-width:460px){.pan header{gap:2px}.pan header h2{font-size:21px}.pan header button{padding:0 9px;font-size:16px}}
 </style>
-<section id="bk" class="pan" hidden><header><h2>圖卷</h2><button data-tab="s" class="on">物靈</button><button data-tab="w">鳥獸</button><button data-tab="p">地名</button><button class="x" data-close>收卷</button></header><div class="g scr"></div></section>
+<section id="bk" class="pan" hidden><header><h2>圖卷</h2><button data-tab="s" class="on">物靈</button><button data-tab="w">鳥獸</button><button data-tab="p">地名</button><button data-tab="h">聽來的</button><button class="x" data-close>收卷</button></header><div class="g scr"></div></section>
 <section id="mp" class="pan" hidden><header><h2>河谷圖</h2><button class="x" data-close>收起</button></header><div class="w"><canvas width="1000" height="1000"></canvas></div><p>點選讀過的地名碑，可以直接前往</p></section>
-<section id="st" class="pan" hidden><header><h2>設定</h2><button class="x" data-close>關閉</button></header><div class="scr"><div class="f"><label>音樂<input id="vM" type="range" min="0" max="100"></label><label>音效<input id="vS" type="range" min="0" max="100"></label><label>視角靈敏度<input id="vL" type="range" min="30" max="200"></label><div><div>畫質（變更後會重新載入，進度保留）</div><div class="sg" id="qs"><button data-q="low">順暢</button><button data-q="mid">標準</button><button data-q="high">精緻</button></div></div><div><div>畫師</div><div class="sg"><button data-h="hero">少女</button><button data-h="hero_m">少年</button></div></div><div><div>留影模式（收起介面，繞著畫師轉，方便截圖）</div><div class="sg"><button id="phb">進入</button></div></div><div><div>效能數據（測手機順不順用）</div><div class="sg"><button id="pf">顯示</button></div></div>
-<div class="hp"><h3>怎麼玩</h3>靠近物靈前先「伏」低身子，躲進芒草最安全。「描」是提筆，把物靈留在墨圈裡直到墨滿；沒被發現、或從背後畫，墨滿得更快。甲籬低頭要衝撞時，按「閃」翻滾避開。要在十五公尺內才畫得到，離得愈近、姿態愈自然，評價愈高。丟野果可以引牠分心。山谷裡另有五隻體型特別大的老靈，會主動衝撞，閃開再下筆，三筆入卷；每收一隻，下筆就快一些。頭上的墨滴變滿就代表牠發現你了。<br><br>山谷的高低起伏用內政部 20 公尺高程資料做成，縮小為 1:5.56，高度不誇大；河道恢復成堤防與截彎取直以前的樣子。聚落與地名依據地方志書與研究整理，鳥獸依據動物園與學界資料。物靈、人物與主線為虛構創作，張老先生等角色不影射真實人物。</div></div></div></section>
-<div id="fade"></div>
+<section id="st" class="pan" hidden><header><h2>設定</h2><button class="x" data-close>關閉</button></header><div class="scr"><div class="f"><label>音樂<input id="vM" type="range" min="0" max="100"></label><label>音效<input id="vS" type="range" min="0" max="100"></label><label>視角靈敏度<input id="vL" type="range" min="30" max="200"></label><div><div>畫質（變更後會重新載入，進度保留）</div><div class="sg" id="qs"><button data-q="low">順暢</button><button data-q="mid">標準</button><button data-q="high">精緻</button></div></div><div><div>畫師</div><div class="sg"><button data-h="hero">少女</button><button data-h="hero_m">少年</button></div></div><div><div>留影模式（收起介面，繞著畫師轉，方便截圖）</div><div class="sg"><button id="phb">進入</button></div></div><div><div>效能數據（測手機順不順用）</div><div class="sg"><button id="pf">顯示</button></div></div><div><div>測速（自動走一圈，約一分鐘，看這台裝置適合哪種畫質）</div><div class="sg"><button id="bm">開始</button></div></div>
+<div class="hp"><h3>怎麼玩</h3>靠近物靈前先「伏」（C）低身子，躲進芒草最安全。「描」（Q）是提筆，把物靈留在墨圈裡直到墨滿；沒被發現、或從背後畫，墨滿得更快。甲籬低頭要衝撞時，按「閃」（X）翻滾避開。要在十五公尺內才畫得到，離得愈近、姿態愈自然，評價愈高。丟野果可以引牠分心。山谷裡另有五隻體型特別大的老靈，會主動衝撞，閃開再下筆，三筆入卷；每收一隻，下筆就快一些。頭上的墨滴變滿就代表牠發現你了。<br><br>山谷的高低起伏用內政部 20 公尺高程資料做成，縮小為 1:5.56，高度不誇大；河道恢復成堤防與截彎取直以前的樣子。聚落與地名依據地方志書與研究整理，鳥獸依據動物園與學界資料。物靈、人物、對話與主線都是虛構的，張老先生等角色不影射真實人物；物靈不是任何民族的信仰。<br><br>「霧里薛」（史料多寫成「霧裡薛」）在清代的契約和地圖上，是這一帶的山、埔和溪的名字。日治時期的調查把它列為平埔族群的一個社，一般把它和秀朗、雷裡、了阿並稱雷朗四社，也有學者列的不一樣。秀朗社的後代今天也還在。遊戲裡的地名碑和對話還沒有請專家審訂，和原住民族有關的內容，還沒有請族人看過。</div></div></div></section>
+<div id="mount" aria-hidden="true"><i></i><i></i></div>
+<div id="fade"><p>正在鋪開那一帶的山水</p></div>
 <script type="module" src="js/boot.js"></script>
 </body>
 </html>

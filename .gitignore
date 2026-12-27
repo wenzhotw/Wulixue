@@ -7,3 +7,12 @@ blender/*.bin
 blender/*.json
 blender/*.webp
 blender/mask.png
+# 還沒請族人看過的內容，只在審閱版出現，不放進公開的 repo
+js/draft/
+assets/told/
+assets/told.js
+assets/people_told.js
+blender/told.py
+blender/told.txt
+blender/folk/told.py
+docs/考據_口述.md
