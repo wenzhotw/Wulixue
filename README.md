@@ -6,9 +6,13 @@
 
 ![標題畫面](docs/title.jpg)
 
-| 渡船頭 | 入夜的參道 |
+| 渡船頭 | 入夜的指南宮 |
 | --- | --- |
 | ![渡船頭](docs/ferry.jpg) | ![入夜](docs/night.jpg) |
+| 水田 | 挑茶下山 |
+| ![水田](docs/paddy.jpg) | ![挑茶](docs/porter.jpg) |
+
+![十位人物](docs/cast.jpg)
 
 ## 怎麼玩
 
@@ -28,10 +32,18 @@ python3 -m http.server 8000
 | 伏低 | C | 伏 |
 | 丟野果 | R | 餌 |
 | 跳躍 | 空白鍵 | 跳 |
-| 奔跑 | Shift | |
+| 奔跑 | Shift | 跑 |
+| 翻滾閃避 | X | 閃 |
 | 圖卷、地圖 | Tab、M | 卷、圖 |
+| 留影（收起介面、換姿勢） | P，數字鍵 1 到 4 換姿勢 | 設定裡的「留影模式」 |
 
-進度存在瀏覽器裡。
+進度存在瀏覽器裡。標題畫面可以選少女或少年畫師。
+
+描繪的訣竅：沒被發現時畫得快，從背後畫最快。提筆時，擋在你和目標之間的草會自己讓開。甲籬會衝撞，看牠低頭就翻滾閃開，牠撞空會暈一下，那時最好畫。
+
+山谷裡另有五隻「老靈」，體型特別大，會主動衝撞，要閃開再下筆，三筆才入卷。每收一隻，往後下筆就快一些，見過的會標在地圖上。
+
+偶爾會下雨。雨聲蓋過腳步聲，物靈比較不會發現你。
 
 ## 檔案
 
@@ -41,43 +53,37 @@ python3 -m http.server 8000
 | `js/data.js` | 地名碑、物靈、人物、主線與對白，改內容從這裡下手 |
 | `js/main.js` | 遊戲流程、操作與存檔 |
 | `js/world.js` | 地形、水、植被、天空與光線 |
-| `js/actors.js` | 主角、物靈與人物的行為 |
+| `js/actors.js` | 主角、物靈、村民與路上挑擔的人 |
+| `js/fauna.js` | 動物的步態與姿勢 |
+| `js/life.js` | 飛過的白鷺、蝴蝶、踩水的漣漪、炊煙 |
+| `js/layout.js` | 各聚落擺在真實地圖上的位置 |
 | `js/perf.js` | 效能數據面板 |
 | `js/core.js`、`js/ui.js`、`js/audio.js`、`js/boot.js` | 共用工具、介面、聲音、載入 |
 | `assets/` | 由 `blender/` 產生的模型與地形，不要手改 |
 | `blender/` | 用 Python 寫成的模型與地形產生程式 |
+| `docs/考據.md` | 每樣東西的依據、可信度與取捨 |
 
 ### 重建模型與地形
 
-需要 Python、gcc 與 `pip install bpy numpy scipy opencv-python`。
+需要 Python 與 `pip install bpy numpy scipy opencv-python pycairo scikit-image`。
 
 ```bash
 cd blender
-gcc -O3 -shared -fPIC erode.c -o erode.so -lm
-python3 leaves.py    # 樹葉貼圖
-python3 env.py       # 建築、植物、道具
-python3 chars.py     # 物靈與水牛
-python3 mk.py        # 寫入 assets/models.js
-python3 terrain.py   # 寫入 assets/terrain.js
+python3 arch_tex.py && python3 leaves.py && python3 env.py && python3 mk.py  # 建築、植物、道具 → assets/models.js
+python3 terrain.py                                                          # 真實高程 → assets/terrain.js
+(cd folk  && python3 pack.py ../../assets/humans.js)                        # 十位人物
+(cd fauna && python3 pack.py ../../assets/fauna.js)                         # 二十二種動物模型與霧里薛
+python3 mapcheck.py                                                         # 真實與遊戲地形對照圖
 ```
 
-主角與村民另外由 `blender/human/` 產生，需要再裝 `scikit-image`，並下載人體基礎模型：
-
-```bash
-git clone --depth 1 https://github.com/makehumancommunity/mpfb2
-export MPFB=$PWD/mpfb2
-cd blender/human
-python3 build.py hero,ferryman,elder,teawoman,merchant,keeper,farmer,dyer,guide
-python3 pack.py ../../assets/humans.js
-```
-
-每個人的衣服、年齡、髮型與配色都在 `blender/human/cast.py`。每人有三級精細度，依距離自動切換：主角約 1.8 萬／9 千／3.7 千個三角形，村民約 1.2 萬／5 到 6 千／2 到 3 千。
-
-重建結果會和目前的 `assets/` 有細微差異，例如樹的位置。
+- 人物的造型與配色在 `blender/folk/cast.py`，動物的尺寸與花紋在 `blender/fauna/beast.py`，都可以只重做其中幾個：`python3 pack.py ../../assets/fauna.js jingqiang,sika`。
+- 每個人物與動物都有三級精細度，依距離自動切換。人物約 1 萬／4 千／1.8 千個三角形。
+- 聚落要搬位置，改 `blender/terrain.py` 的 `SP`；座標換算在 `blender/geo.py`。
+- `blender/human/` 是前一版以 MakeHuman 為底的人物程式，`blender/chars.*` 是前一版的物靈，現在都沒有用到，保留供參考。
 
 ## 史料與虛構
 
-地名碑分成「史載」「傳說」「說法不一」三種標記，依據的資料如下。物靈、人物與主線劇情是虛構的；地形是依真實地理簡化與壓縮的示意，不是測繪結果。
+地名碑分成「史載」「傳說」「說法不一」「地形考察」四種標記，依據的資料如下。物靈、人物與主線劇情是虛構的；地形以內政部 20 公尺高程資料為底，縮小為 1:5.56，再拿掉堤防、恢復截彎取直以前的彎曲河道。每一項的依據與可信度見 [考據筆記](docs/考據.md)。
 
 - 《臺北市文山區志》卷一土地篇「地名」（文山區公所）
 - 《臺北市文山區志》卷尾「大事記」（文山區公所）
@@ -93,7 +99,7 @@ python3 pack.py ../../assets/humans.js
 
 ## 素材授權
 
-主角與村民的人體基礎模型來自 [MakeHuman／MPFB](https://github.com/makehumancommunity/mpfb2)，以 CC0 釋出。衣服、頭髮、配件、物靈與場景為本專案自製。
+人物、動物、物靈與場景都由 `blender/` 的程式產生，為本專案自製。高程資料來自內政部 20 公尺數值地形模型，依政府資料開放授權條款使用，圖磚由 [OsmHackTW/terrain-rgb](https://github.com/OsmHackTW/terrain-rgb) 轉製。
 
 ## 目前狀態
 

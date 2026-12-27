@@ -57,7 +57,8 @@ class Mesh:
         if snap: pts=[s.snap(p,.002) for p in pts]
         pts=[Vector(p) for p in pts]; vs=[];fs=[]; m=len(pts); k.setdefault('smooth',True)
         for i,p in enumerate(pts):
-            d=(pts[min(i+1,m-1)]-pts[max(i-1,0)]).normalized(); q=d.to_track_quat('Z','Y'); r=rad[i] if hasattr(rad,'__len__') else rad
+            d=(pts[min(i+1,m-1)]-pts[max(i-1,0)]).normalized(); q=d.to_track_quat('Z','Y') if i==0 else d0.rotation_difference(d)@q; d0=d;   # 平行移動標架，截面不會忽然翻轉
+            r=rad[i] if hasattr(rad,'__len__') else rad
             for a in range(n): vs.append((p+q@Vector((r*math.cos(2*pi*a/n),r*math.sin(2*pi*a/n),0)))[:])
         for i in range(m-1):
             for a in range(n): fs.append([i*n+a,i*n+(a+1)%n,(i+1)*n+(a+1)%n,(i+1)*n+a])
@@ -126,10 +127,10 @@ def export(path):
 # 精簡封包：int16 座標、int8 法線、uint8 色（sRGB）、uint8 uv、uint16 索引
 def pack(path):
     import json
+    from squeeze import enc,first_use
     buf=bytearray(); meta=[]
     def wr(a):
-        while len(buf)%4: buf.append(0)
-        o=len(buf); buf.extend(a.tobytes()); return o
+        o=len(buf); buf.extend(enc(a)); return o
     cv=lambda a:np.stack([a[:,0],a[:,2],-a[:,1]],1)
     for o in sorted(bpy.data.objects,key=lambda o:o.name.count('.')):
         l=o.location; e=dict(n=o.name,p=o.parent.name if o.parent else None,t=[round(l[0],4),round(l[2],4),round(-l[1],4)])
@@ -137,12 +138,15 @@ def pack(path):
             me=o.data; nl=len(me.loops); me.calc_loop_triangles(); T=np.empty(len(me.loop_triangles)*3,np.int32); me.loop_triangles.foreach_get('loops',T)
             vi=np.empty(nl,np.int32); me.loops.foreach_get('vertex_index',vi); co=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('co',co); P=cv(co.reshape(-1,3)[vi])
             nn=np.empty(nl*3,np.float32); me.corner_normals.foreach_get('vector',nn); Nn=cv(nn.reshape(-1,3)); c=np.empty(nl*4,np.float32); me.color_attributes['Color'].data.foreach_get('color',c); c=np.clip(c.reshape(-1,4)[:,:3],0,1); c=np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)
-            m=float(np.abs(P).max())+1e-6; q=np.round(P/m*32767).astype(np.int32); n8=np.round(Nn*127).astype(np.int32); c8=np.round(c*255/3).astype(np.int32)*3; c8=np.clip(c8,0,255); rows=[q,n8,c8]
+            m=float(np.abs(P).max())+1e-6; q=np.round(P/m*8191).astype(np.int32); n8=np.round(Nn*63).astype(np.int32)*2; c8=np.round(c*255/3).astype(np.int32)*3; c8=np.clip(c8,0,255); rows=[q,n8,c8]
             leaf=me.materials[0].name=='leaf'
+            arc=me.materials[0].name=='arch'
+            if arc: uv=np.empty(nl*2,np.float32); me.uv_layers[0].data.foreach_get('uv',uv); al=np.empty(nl*4,np.float32); me.color_attributes['Color'].data.foreach_get('color',al); rows.append(np.c_[np.round(np.clip(uv.reshape(-1,2),-31.9,31.9)*1024),np.round(al.reshape(-1,4)[:,3:]*255)].astype(np.int32))
             if leaf: uv=np.empty(nl*2,np.float32); me.uv_layers[0].data.foreach_get('uv',uv); rows.append(np.round(uv.reshape(-1,2)*255).astype(np.int32))
-            A=np.concatenate(rows,1); U,inv=np.unique(A,axis=0,return_inverse=True); idx=inv.ravel()[T]
+            A=np.concatenate(rows,1); U,inv=np.unique(A,axis=0,return_inverse=True); idx,U=first_use(inv.ravel()[T],U)
             assert len(U)<65536
-            e.update(s=m/32767,v=len(U),i=len(idx),op=wr(np.c_[U[:,:3],np.zeros(len(U),int)].astype('<i2')),on=wr(np.c_[U[:,3:6],np.zeros(len(U),int)].astype(np.int8)),oc=wr(np.c_[U[:,6:9],np.full(len(U),255)].astype(np.uint8)),oi=wr(idx.astype('<u2')))
+            e.update(s=m/8191,v=len(U),i=len(idx),op=wr(U[:,:3].astype('<i2')),on=wr(U[:,3:6].astype(np.int8)),oc=wr((np.c_[U[:,6:9],U[:,11]] if arc else U[:,6:9]).astype(np.uint8)),oi=wr(idx.astype('<u2')))
             if leaf: e['ou']=wr(U[:,9:11].astype(np.uint8))
+            if arc: e['oa']=wr(U[:,9:11].astype('<i2'))
         meta.append(e)
     json.dump(meta,open(path+'.json','w'),separators=(',',':')); open(path+'.bin','wb').write(buf); print(path,len(buf),len(meta))

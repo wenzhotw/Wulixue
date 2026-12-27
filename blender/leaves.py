@@ -1,7 +1,7 @@
-# 葉片貼圖集 2x2：闊葉、相思樹、竹、蕨
+# 葉片貼圖集 2x2：闊葉、江某、竹、蕨
 import cairocffi as cairo, numpy as np, math, random
-S=512; H=S//2; random.seed(3)
-sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,S,S); c=cairo.Context(sf)
+S=1024; H=256; random.seed(3)
+sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,S,S); c=cairo.Context(sf); c.scale(S/512,S/512)
 def leaf(x,y,a,L,w,sh,curve=0):
     c.save(); c.translate(x,y); c.rotate(a); c.move_to(0,0)
     c.curve_to(L*.3,-w+curve,L*.7,-w+curve,L,curve*1.4); c.curve_to(L*.7,w+curve,L*.3,w+curve,0,0); c.set_source_rgba(sh,sh,sh,1); c.fill()
@@ -14,21 +14,30 @@ def broad():
         r=math.hypot(x,y)
         if r>92: continue
         leaf(x,y,math.atan2(y,x)+random.uniform(-.9,.9),random.uniform(24,34),random.uniform(8,11),.62+.38*k/len(P))
-def acacia():
-    for k in range(120):
-        x,y=random.gauss(0,44),random.gauss(0,44)
-        if math.hypot(x,y)>88: continue
-        leaf(x,y,math.atan2(y,x)+random.uniform(-.7,.7),random.uniform(32,46),4.2,.6+.4*k/120,random.uniform(-7,7))
+def jiangmou():   # 江某（鵝掌柴）：六到九片小葉排成手掌狀
+    P=[(random.gauss(0,52),random.gauss(0,52)) for _ in range(46)]; P=[p for p in P if math.hypot(*p)<92]; n=len(P)
+    for k,(x,y) in enumerate(P):
+        a0=math.atan2(y,x)+random.uniform(-.6,.6); m=random.choice((6,7,7,8)); R=random.uniform(27,36); g=.58+.40*k/n
+        c.save(); c.translate(x,y); c.rotate(a0); c.set_source_rgba(g*.86,g*.86,g*.70,1); c.set_line_width(1.8); c.move_to(-20,0); c.line_to(0,0); c.stroke()
+        for q in range(m):
+            t=(q/(m-1)-.5)*2; r=R*(1-.26*abs(t)); leaf(math.cos(t*2.25)*3,math.sin(t*2.25)*3,t*2.25+random.uniform(-.08,.08),r,r*.215,min(1,g*random.uniform(.92,1.08)))
+        c.restore()
 def bamboo():
     for k in range(46):
         x,y=random.uniform(-80,80),random.uniform(-90,40)
         leaf(x,y,math.pi/2+random.uniform(-.8,.8),random.uniform(46,72),6,.6+.4*k/46)
-def fern():
-    c.set_line_width(4); c.set_source_rgba(.55,.5,.4,1); c.move_to(-122,0); c.line_to(120,0); c.stroke()
-    for k in range(46):
-        t=k/45; x=-118+232*t; L=78*math.sin(math.pi*min(1,.18+t*.82))**.8+4
-        for s in(-1,1): leaf(x,0,s*(1.25-.35*t),L,4.6,.72+.28*random.random(),s*-4)
-cell(0,0,broad);cell(1,0,acacia);cell(0,1,bamboo);cell(1,1,fern)
+def fern():   # 筆筒樹：羽片成對、彼此有空隙，羽片上再分小羽片
+    n=19
+    for k in range(n):
+        t=k/(n-1); x=-104+214*t**.94; L=94*(math.sin(math.pi*min(1,.20+t*.80))**.72)+5; w=5.6*(.55+.45*math.sin(math.pi*min(1,.25+t*.7)))
+        for s in(-1,1):
+            c.save(); c.translate(x,0); c.rotate(s*(1.36-.50*t)); g=.74+.24*random.random(); m=max(4,int(L/4.6))
+            for q in range(m):
+                u=(q+.6)/m; r=w*(1-u**2.2)**.8*1.25+.6; sh=g*(.90+.14*((q+k)%2))
+                for h in(-1,1): leaf(L*u-1.5,0,h*(1.12-.35*u),r*1.12,1.75,min(1,sh))
+            c.move_to(0,0); c.line_to(L*.97,0); c.set_source_rgba(g*.80,g*.80,g*.72,1); c.set_line_width(1.3); c.stroke(); c.restore()
+    c.set_line_width(3.2); c.set_source_rgba(.66,.58,.42,1); c.move_to(-128,0); c.line_to(60,0); c.stroke(); c.set_line_width(1.8); c.move_to(60,0); c.line_to(114,0); c.stroke()
+cell(0,0,broad);cell(1,0,jiangmou);cell(0,1,bamboo);cell(1,1,fern)
 a=np.ndarray((S,S,4),np.uint8,sf.get_data()).astype(float)
 al=a[...,3:]/255; rgb=np.where(al>0,a[...,:3]/np.maximum(al,1e-3),190)
 # 邊緣外擴避免黑邊
